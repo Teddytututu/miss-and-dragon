@@ -1,6 +1,6 @@
 # Optional voice reading
 
-Voice reading stays an optional local add-on. Miss & Dragon ships links and preference handling only; model weights and voice files remain outside this repository.
+Voice reading is optional. Miss & Dragon records voice preferences and can call a configured local playback backend; model weights and voice files remain outside this repository.
 
 | Project | License | Commercial use | Voice source | Recommendation |
 | --- | --- | --- | --- | --- |

@@ -1,5 +1,7 @@
 # Character art and optional reactions
 
+[Simplified Chinese](README.zh-CN.md)
+
 This source archive ships original PNG avatars and 16 mood pictures for the three characters (owner, Claude, GPT) under the project license, ready to use after install; the simple SVG drawings remain as a fallback. Custom artwork in a local data directory keeps priority.
 
 Unicode reactions work immediately. Historical image reactions appear as 🙂.

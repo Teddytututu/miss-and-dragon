@@ -1,6 +1,6 @@
 # One task, one active claim
 
-Several worker processes may wake for the same queued task. They need to agree on ownership before writing into shared files. Miss & Dragon represents that agreement as a finite lease with a worker identity, write scope, heartbeat and random claim token.
+Several workers can wake for the same queued task. Before writing shared files, a worker claims the task for a limited time. The claim records its identity, write scope, heartbeat and random token.
 
 ## Claim path
 
@@ -32,4 +32,4 @@ The lease coordinates cooperating local workers. Task acceptance remains a separ
 - `tests/test_v02_workers.py`: thread race, independent-process race, expiry, token checks, scope boundaries and state preservation.
 - `tests/test_v025_public_boundaries.py`: publication failure and the lifecycle entry.
 
-For an interview, start with the duplicate-wake scenario, show the process race test, then explain how ownership expiry differs from successful task completion.
+The process race test demonstrates duplicate wakes. It also helps explain why an expired claim and a completed task need separate states.

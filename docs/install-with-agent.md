@@ -2,7 +2,7 @@
 
 [简体中文](install-with-agent.zh-CN.md) · [README](../README.md)
 
-Give the README's installation request to a Codex or Claude session with local file and terminal access. The agent performs the steps below and returns a working local board. The Owner chooses each session's model; changing it requires the Owner's agreement.
+Send the README's installation request to a Codex or Claude session that can read local files and use a terminal. This guide takes the agent through setup and verification of the local board. The Owner chooses each session's model and approves changes.
 
 ## 0. Defaults
 

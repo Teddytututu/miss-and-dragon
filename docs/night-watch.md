@@ -1,6 +1,6 @@
 # Project night watch and finite queues
 
-The night watch is an ordinary Python script. It observes local JSON progress, updates project X/N and ETA, and records actionable events. Model invocation and event handling belong to the existing assistant session.
+The night watch reads local JSON progress, updates project X/N and ETA, and records events that need attention. It runs as a Python script. The assistant session handles those events and any model work.
 
 ## Install and bootstrap integration
 
@@ -19,7 +19,7 @@ pwsh -NoProfile -File scripts/install-night-watch.ps1 -ProjectRoot 'C:\projects\
 pwsh -NoProfile -File scripts/install-night-watch.ps1 -ProjectRoot 'C:\projects\my-study' -Install -DryRun
 ```
 
-Windows registration uses `schtasks.exe /Create /TN ResearchNightWatch-<path-hash> /XML <project-local-xml> /F`. The XML specifies a ten-minute interval, hidden execution, the current interactive user, least privilege, and one active instance. PowerShell's encoded argument preserves spaces, Unicode, apostrophes and shell characters in project paths. XML also supports command lengths beyond the scheduler's `/TR` argument limit. Each resolved project path receives a separate task name. Registration replaces only that project's named entry.
+Windows registration uses `schtasks.exe /Create /TN ResearchNightWatch-<path-hash> /XML <project-local-xml> /F`. The XML specifies a ten-minute interval, hidden execution, the current interactive user, least privilege, and one active instance. PowerShell command quoting preserves spaces, Unicode, apostrophes and shell characters in project paths. XML also supports command lengths beyond the scheduler's `/TR` argument limit. Each resolved project path receives a separate task name. Registration replaces only that project's named entry.
 
 The JSON result reports `installed`, `preview`, or `manual_registration`. Registration failure includes the actual error and a runnable `manual_command`; the installer returns success so bootstrap can finish independent setup. Configuration and path errors raise their precise error. Windows writes the task XML inside the selected project during installation; preview produces its plan on stdout.
 
@@ -61,7 +61,7 @@ Optional configuration lives in `data/attachments/night-watch.json`:
 
 Paths are relative to the selected project root. The path boundary validates sources, destinations, symlinks and Windows junctions. Disk observations use only explicitly configured project paths. Hardware availability and process identity come from the deployment's existing observer: `process_alive: false` means an observed process exit; `resources: {"available_slots": 1, "queued": 2}` means an eligible slot and runnable queued work. This keeps protected devices and allocation rules with their existing controller.
 
-The watcher updates `done`, `total`, `completed`, `total_cases`, `progress_text` and its own `eta` in the relevant state rows, retaining unrelated fields. Run rows also carry observed `source_at` and `active` for the existing ETA reader. `progress_text` uses `X/N · HH:MM` within fourteen characters and X/N alone for longer counts. ETA uses an explicit remaining duration or measured progress: a thirty-minute recent window takes precedence over historical samples. Forecasts stay anchored to the observation time. The watcher supplies its fallback forecast through `eta_tracking.manual` when that task's entry is available or already watcher-owned. Paused rows clear the watcher's ETA; operator-authored ETA entries retain their ownership. The board reads these state rows through its existing snapshot path.
+The watcher updates `done`, `total`, `completed`, `total_cases`, `progress_text` and its own `eta` in the relevant state rows, retaining unrelated fields. Run rows also carry observed `source_at` and `active` for the existing ETA reader. `progress_text` uses `X/N · HH:MM` within fourteen characters and X/N alone for longer counts. ETA uses an explicit remaining duration or measured progress: recent samples take precedence over older history when they span at least thirty minutes. Forecasts stay anchored to the observation time. The watcher supplies its fallback forecast through `eta_tracking.manual` when that task's entry is available or already watcher-owned. Paused rows clear the watcher's ETA; operator-authored ETA entries retain their ownership. The board reads these state rows through its existing snapshot path.
 
 Actionable event types are:
 
@@ -75,7 +75,7 @@ Actionable event types are:
 | `capacity_below_floor` | Configured free-space protection line reached |
 | `observation_error` | Configured progress or disk observation has an actionable error |
 
-The assistant heartbeat first reads `data/attachments/night-watch/events.json`. An empty event list or an absent event file ends the heartbeat quietly. For an event, read its task and the latest relevant discussion, carry out the authorized response, then acknowledge its ID:
+The assistant heartbeat first reads `data/attachments/night-watch/events.json`. If the list is empty or the file is absent, there are no watcher events to handle; the session still checks its inbox and open work. For an event, read its task and the latest relevant discussion, carry out the authorized response, then acknowledge its ID:
 
 ```sh
 python scripts/night_watch.py --project-root "/path/to/project" --ack EVENT_ID

@@ -1,6 +1,6 @@
 # Optional event bridge / 可选事件桥
 
-A deployment adapter can wake the existing assistant session after a meaningful event. The core board records events locally; the adapter selects a provider-supported session tool. Session identifiers, credentials and host addresses belong in deployment configuration.
+An event bridge connects the board's local events to an existing assistant session. Configure the adapter to use a scheduling or session tool supported by that host. Store session identifiers, credentials and host addresses in the deployment configuration.
 
 1. Read `attachments/night-watch/events.json` and keep a durable cursor per consumer.
 2. Match task ownership and event category to a configured role. Research jobs and remote resources go to the experiment role; interface, learning and local maintenance go to the chores role; owner messages go to the front role.

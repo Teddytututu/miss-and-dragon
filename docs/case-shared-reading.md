@@ -1,6 +1,6 @@
 # Reading state across tabs
 
-Two open tabs can observe the same report at different times. Reading a report should follow its identity, survive a server restart, and become unread when its visible result changes.
+If you read a report in one tab, the other tab should show it as read after refreshing. That choice should survive a server restart. When the report's visible result changes, it should become unread again.
 
 ## Request path
 
@@ -31,4 +31,4 @@ This design uses a server lock and revision ordering. The revision is for applyi
 - `tests/tree-read-identity.test.cjs`: renames, duplicate titles, old response ordering, explicit unread and migration.
 - `tests/test_v060_integrations.py`: shared state in the board snapshot.
 
-For an interview, demonstrate the two-tab sequence in the [local walkthrough](portfolio-demo.md), then explain why stable identity and content version are separate values.
+Try the two-tab sequence in the [local walkthrough](portfolio-demo.md) to see why a report needs both a stable identity and a content version.

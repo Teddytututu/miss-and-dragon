@@ -1,6 +1,6 @@
 # Read reports in the browser
 
-Add a project-relative HTML, Markdown or PDF path to `overview.json` under `links`. The file card opens a read-only browser page. Markdown headings, lists, tables, quotes and code blocks become HTML while the source file stays intact. `/files/<path>` keeps the original download.
+To add a report, put its project-relative HTML, Markdown or PDF path under `links` in `overview.json`. Its card opens a read-only page. The reader renders Markdown headings, lists, tables, quotes and code blocks without changing the source file. `/files/<path>` downloads the original.
 
 The reader follows explicit HTML, Markdown and CSS references to existing project files. Each dependency receives a scoped URL tied to its full path, so two files sharing a basename remain distinct. Links to another listed report use that report's own scope. Refreshing a report picks up edited references.
 

@@ -1,3 +1,5 @@
 # Project customization
 
-Change the display name and research objective in 项目. Switch blue and pink themes through the top controls. Edit personas independently of research responsibilities. Use a separate --data-dir for another project. Project task content and figures belong under local data/. See README for the loopback service and quota reporting.
+Change the display name and research objective in 项目, and use the top controls to switch between blue and pink themes. Persona wording can change while the research responsibilities stay the same.
+
+Use a separate --data-dir for each project. Keep its tasks and figures under local data/. The README explains how to start the loopback service and report quota.

@@ -1,10 +1,10 @@
 # From a question to a usable result
 
-Start with a choice that the result can change. In the bundled fictional study, the choice is whether caching is worth testing further. Compare the same inputs, measure time in the same unit, and keep memory as a separate question.
+The fictional study asks whether caching is worth testing further. It compares the same inputs in the same time unit and leaves memory usage for a separate measurement. The example shows how that evidence becomes a reviewed result and a next task.
 
 ## Run the complete example
 
-Use Python 3.11 or newer from the extracted project directory:
+Use Python 3.11 or newer from the complete project directory, including its bundled demo inputs. The generator needs a new or empty data directory. To reopen the resulting example later, run only the board-start command:
 
 ```sh
 python -m venv .venv

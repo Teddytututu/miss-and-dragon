@@ -2,7 +2,7 @@
 
 [简体中文](report-tidy.zh-CN.md)
 
-Big Fish opens one card to read a finding and the small links beneath it to inspect the data. Miss reviews what belongs together; Dragon updates the board after that review.
+Give each finding a main card, with links to its supporting data underneath. Big Fish can read the result first and inspect the data when needed. Miss reviews the grouping before Dragon updates the board.
 
 ## Weekly tidy
 

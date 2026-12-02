@@ -6,4 +6,4 @@
 4. Read schedule.json. Apply the next provider wake with the existing automation or scheduling task ID.
 5. Report meaningful results, failures and required user decisions. Keep unchanged states quiet.
 
-For a paused row, hand transferable work to schedule.handoff_to and suppress routine work. User mentions and review-ready deliverables change the local advice. A provider event integration or the user's next assistant session applies that change to a paused provider task.
+When a row is paused, hand transferable work to schedule.handoff_to and stop routine work. A user mention or a delivery ready for review updates the board's advice. The configured provider integration, or the user's next assistant session, applies that change to the provider's paused task.

@@ -85,6 +85,9 @@ def files():
     names += ['scripts/'+n for n in ['integrations.py','citation_check.py','arxiv_check.py','path_references.py']]
     names += ['templates/report-kit/report_rules.json','docs/upgrade-0.6.md','docs/upgrade-0.6.zh-CN.md','docs/integrations.md','docs/integrations.zh-CN.md']
     names += [p.relative_to(ROOT).as_posix() for p in (ROOT/'tests').glob('*.cjs')]
+    names += ['board/paired_report.py', 'scripts/research_report.py']
+    # Include the documented portfolio entry points and translated guides.
+    names += ['scripts/portfolio_demo.py', 'docs/portfolio-demo.md', 'docs/portfolio-demo.zh-CN.md', 'docs/portfolio-candidate.md', 'docs/case-shared-reading.md', 'docs/case-task-claims.md', 'docs/voice.md', 'skills/research-report-writing/README.zh-CN.md', 'templates/report-kit/README.zh-CN.md']
     # Original SVGs carry the project's MIT license; local fan art stays local.
     names = [n for n in names if not n.endswith('.png') or n.startswith('board/art/')]
     return sorted(set(names))

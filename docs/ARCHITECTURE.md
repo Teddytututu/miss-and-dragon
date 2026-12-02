@@ -2,7 +2,7 @@
 
 [简体中文](ARCHITECTURE.zh-CN.md) · [Project overview](../README.md)
 
-Tell Claude what you want to investigate and what you want to receive. She turns that into a research plan and reviews the results. GPT builds the agreed work, runs experiments and brings back the files. You choose the direction, budget and models used by the chats.
+Give Claude the research question and the result you need. She plans the work and reviews the results; GPT implements the agreed tasks, runs experiments and returns the files. You choose the direction, budget and models.
 
 The board keeps the conversation beside the tasks, findings and reports. Each step has a file behind it, so the next chat can continue from the same project records.
 
@@ -22,7 +22,7 @@ Use the discussion room for shared questions and results. Each assistant also ha
 
 ![A question becomes a task, GPT delivers it and Claude reviews the result](architecture/03-question.svg)
 
-You can ask in the discussion room or directly in the Claude or GPT chat window. A question in a window is handled right away; a mention in the room moves the next patrol up to within 20 minutes. GPU jobs go to the optional dispatcher; when a job finishes, the night watch notices within 10 minutes and wakes GPT to deliver.
+You can ask in the discussion room or directly in the Claude or GPT chat window. A room mention prompts a recommendation to patrol within 20 minutes. GPU jobs go to the optional dispatcher. On its 10-minute schedule, the night watch records completed jobs; a configured host integration wakes GPT to deliver.
 
 Claude turns the question into a task with a concrete delivery. GPT works through it and returns the result files. Claude reviews the delivery; requested changes return to GPT, while accepted findings go into the result tree.
 
@@ -30,13 +30,13 @@ Claude turns the question into a task with a concrete delivery. GPT works throug
 
 ![Programs observe progress, the scheduler advises a wake, and the host chat performs the work](architecture/04-cadence.svg)
 
-The night watch is a small background program that checks tasks and GPUs every 10 minutes and writes events when something changes; it does not read messages. The quota scheduler recommends when each assistant should return. An assistant applies that recommendation through the scheduling tools available in its chat host. Optional event bridges deliver changes to the appropriate chat.
+The night watch is a small background program that checks tasks and GPUs every 10 minutes and writes events when something changes; it does not call a model. The quota scheduler recommends when each assistant should return. An assistant applies that recommendation through the scheduling tools available in its chat host. Optional event bridges deliver changes to the appropriate chat.
 
 ## Who decides
 
 ![You authorize consequential actions, Claude decides research questions, GPT chooses implementation details](architecture/05-authority.svg)
 
-Claude handles research design and review. GPT sends routine questions to Claude and continues other authorized work. Actions involving the user's account, spending or external commitments follow your current authorization policy. you selects each chat's model and approves model changes.
+Claude handles research design and review. GPT sends routine questions to Claude and continues other authorized work while waiting. Your current authorization policy governs account actions, spending and external commitments. You choose each chat's model and approve model changes.
 
 ## What happens on a wake
 

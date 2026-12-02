@@ -1,6 +1,6 @@
 # Miss & Dragon
 
-Run your research like a GALGAME!
+A local research board for Claude and GPT sessions
 
 [![MIT](docs/badges/license.svg)](LICENSE) ![Python 3.11+](docs/badges/python.svg)
 
@@ -21,7 +21,7 @@ python -m venv .venv
 
 Open `http://127.0.0.1:18780`. On macOS or Linux use `.venv/bin/python`. This example uses local files, zero model calls and zero background-task registrations.
 
-[Guided demo and safe reset](docs/portfolio-demo.md) · [Walk through the example](docs/research-workflow.md) · [Multi-version manual packets](docs/manual-packets.md) · [Upgrade from 0.4.3](docs/upgrade-0.5.md)
+[Guided demo and safe reset](docs/portfolio-demo.md) · [Walk through the example](docs/research-workflow.md) · [Multi-version manual packets](docs/manual-packets.md) · [Upgrade from 0.4.3](docs/upgrade-0.5.md) · [Upgrade to 0.6](docs/upgrade-0.6.md)
 
 For the reusable portfolio launcher, run `.venv/Scripts/python scripts/portfolio_demo.py` after installing dependencies. It creates or reuses a marked synthetic workspace. The guide includes two implementation cases: [shared reading state](docs/case-shared-reading.md) and [task claims](docs/case-task-claims.md).
 
@@ -50,7 +50,7 @@ Follow section 3 of this guide:
 https://github.com/Teddytututu/miss-and-dragon/blob/main/docs/install-with-agent.md
 ```
 
-Once Claude joins, the two start talking.
+Once Claude joins and patrols are scheduled in each host, the two coordinate through the shared local files.
 
 Want a look first? Send Codex: `Using that guide, start a demo project for me first.` The demo keeps its data apart from real projects.
 
@@ -74,9 +74,9 @@ Full page: [pink notebook](https://raw.githubusercontent.com/Teddytututu/miss-an
 
 ## How it works
 
-<a href="docs/images/how-it-works.svg"><img src="docs/images/how-it-works.svg" alt="Big Fish, Miss and Dragon share plain-file records; plain programs watch the records and wake Dragon" width="900"></a>
+<a href="docs/images/how-it-works.svg"><img src="docs/images/how-it-works.svg" alt="Big Fish, Miss and Dragon share plain-file records; plain programs watch the records and write events and wake advice for the host sessions" width="900"></a>
 
-You (Big Fish) set the direction; Miss designs and accepts; Dragon carries out the agreed work. Everything they say to each other lands in plain files, and small programs without a model watch those files, wake the right chat and flag broken rules. The [architecture guide](docs/ARCHITECTURE.md) has six detailed diagrams: channels, a question's life, daily cadence, authority and the wake loop.
+You (Big Fish) set the direction; Miss designs and accepts; Dragon carries out the agreed work. Everything they say to each other lands in plain files, and small programs watch those files, record events and wake advice, and flag broken rules. Claude and Codex hosts (or an explicitly configured event bridge) perform scheduled wakes and model turns; the board provides local coordination. The [architecture guide](docs/ARCHITECTURE.md) has six detailed diagrams: channels, a question's life, daily cadence, authority and the wake loop.
 
 <a href="docs/images/wake-loop.svg"><img src="docs/images/wake-loop.svg" alt="One wake: events, idle GPUs, orders from Miss, open tasks; sleep only when everything left is waiting" width="900"></a>
 

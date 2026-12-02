@@ -34,7 +34,7 @@ Drag the note handle into Today, click the handle, or choose Today from the touc
 
 ## Result tree
 
-Tree nodes show a one-sentence summary, direct report links and cause/effect jumps. Read markers follow summary and file versions. Filter unread results or highlight one causal chain. Detail views retain counts and full results.
+Each result-tree node shows a short summary, a report link and links to its cause or follow-up. Read markers track the summary, main report reference, page and status. You can filter unread results or highlight a causal chain; the detail view keeps the counts and full result.
 
 ## Resizable detail drawer
 

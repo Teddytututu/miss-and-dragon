@@ -2,7 +2,7 @@
 
 [简体中文](portfolio-demo.zh-CN.md)
 
-Use a fictional caching experiment to follow a question, a returned answer, a revision, partial acceptance and the next task. The example runs with local files and zero model calls.
+This fictional caching experiment shows how a question becomes a reviewed result and a follow-up task. You can inspect the first answer, its revision and the partially accepted result. It runs with local files and zero model calls.
 
 ## Start
 

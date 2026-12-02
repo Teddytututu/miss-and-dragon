@@ -1,6 +1,6 @@
 # Manual research packets
 
-A packet keeps one question, its input files, every returned answer and the lead's choice together. The person operating ChatGPT sends the files and downloads the result. The local tools keep the history and show which version led to the next task.
+Keep a question, its input files, returned answers and review decisions in one packet. You send the files through your chosen ChatGPT chat and download the results. Local tools retain each version and show which answer led to the next task.
 
 ## Try the fictional example
 
@@ -47,7 +47,7 @@ Replace `VERSION_ID` with the second answer's `id` printed by `paste` or `show`.
 
 ### Collect attachments before review
 
-The optional `import` and `watch` entries can collect files for an unfinished answer. An accepted or partial review binds that version's file list and contents. Later imports of new or changed files are rejected before writing; an identical retry of an already registered file succeeds without changing packet metadata, including a file saved with a collision suffix.
+Use the optional `import` and `watch` entries to collect files before reviewing an answer. An accepted or partial review fixes that version's file list and contents. Later imports reject new or changed files before writing. Retrying an identical registered file leaves the metadata unchanged, including when its name has a collision suffix.
 
 For a late attachment, paste the complete answer with all its intended files as a new version, then review that version. If using directory observation, update the configuration's `version_id` to that new answer before invoking `watch` again. See [file import and observation](integrations.md#file-import-and-directory-observation).
 

@@ -4,7 +4,7 @@ Keep your existing installation and data directory as a rollback copy. Extract t
 
 Task cards, discussion ledgers, reports and local custom artwork continue using their existing files. Existing report URLs use the same reader catalog. Result reading markers retain the `result-tree-read-v1` browser key: unique title markers are recognized, then new reads use the node ID or report path. Renaming a report title preserves its read state. Changed summaries and main report references become unread. Shared old titles await one explicit read for each report.
 
-Board GET requests now project yesterday's completed items without changing the stored schedule. Explicit scheduling and to-do commands continue performing their existing rollover updates.
+Board GET requests show yesterday's completed items without rewriting the stored schedule. Scheduling and to-do commands still perform their normal day-rollover updates.
 
 The resource forecast and manual packets are optional. Add `attachments/resource-plan.json` to use measured whole-job forecasts. Use `scripts/agent.py resource-plan` for the same calculation as the page. Store new manual packets under `attachments/manual-packets/NAME`; the sidebar shows all saved answer versions and the adopted review. Existing tools and the original page sections remain available.
 

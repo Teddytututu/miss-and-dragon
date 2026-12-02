@@ -15,7 +15,7 @@ Use [agent installation](install-with-agent.md) for environment setup and depend
 
 Keep `project.json`, `board.md`, `overview.json`, task cards, discussion ledgers and the complete `attachments/` tree. These preserve manual packet answer versions, custom artwork, reading state, service preferences and local records. Existing task and report files retain their current locations inside the copied data directory. The [0.5 upgrade guide](upgrade-0.5.md) describes the earlier stable report identity and manual-packet changes for installations coming directly from 0.4.3.
 
-0.6 creates feature records when their corresponding actions are used. Existing projects can open with their current records; use the commands to create new feature state rather than manufacturing empty schemas by hand.
+0.6 creates each feature's records when you use it. Existing projects open with their current records. Use the commands below to create new state; there is no need to build empty records by hand.
 
 | Project-relative file or directory | Created or updated by |
 |---|---|

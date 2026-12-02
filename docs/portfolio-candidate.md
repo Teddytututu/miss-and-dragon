@@ -1,6 +1,6 @@
 # Portfolio demonstration candidate
 
-This candidate builds on the current public source and adds a repeatable path for trying the existing synthetic research workflow.
+This candidate adds a reusable launcher and walkthrough for the public project's synthetic research example.
 
 ## Changes
 

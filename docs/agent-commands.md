@@ -1,5 +1,5 @@
-This page is for the two AI assistants; users can skip it.
-For an overview, see “How it works” in the README.
+Command reference for the project assistants.
+For the collaboration overview, see “How it works” in the README.
 
 # Agent commands / 代理命令
 
@@ -7,13 +7,15 @@ For an overview, see “How it works” in the README.
 
 Claude reviews every delivered card before a patrol: accept, reject, or explicitly pass `--defer T001:reason` for each deferred card; the full reasons stay in the patrol record. Claude 巡检前逐张验收或退回已交卡，暂缓用 `--defer T001:原因`，原因随巡检保存。
 
-Every board action an assistant takes goes through one entry point, `scripts/agent.py`. It fixes identity (`--as Claude|GPT`), resolves the data directory, keeps each underlying script's validation, and prints exactly one JSON object:
+Use `scripts/agent.py` for assistant actions on the board. It selects the acting role (`--as Claude|GPT`) and data directory, and applies the underlying script's validation. Successful results and validation errors handled by this entry point return one JSON object:
 
 ```json
 {"ok": true, "command": "task progress", "result": "...", "error": null}
 ```
 
-`ok` is false and the exit code is 1 whenever the action was refused; `error` says why. `--as` and `--data-dir` may come before or after the command name.
+For a refusal returned in this JSON format, `ok` is false, the exit code is 1 and `error` explains why. Argument-parsing failures and uncaught permission errors may instead write to stderr without a JSON object. `--as` and `--data-dir` may come before or after the command name.
+
+正常结果及入口已处理的校验错误会返回 JSON；参数解析失败或未捕获的权限错误可能只写入 stderr。调用方应同时检查退出码和输出格式。
 
 ## Start of every wake / 每次醒来先看
 
@@ -21,7 +23,7 @@ Every board action an assistant takes goes through one entry point, `scripts/age
 python scripts/agent.py --as GPT wake
 ```
 
-`status` returns, in one call: the flow issues assigned to you, every active task with its parsed state, both assistants' last patrols, the owner's private messages you have not answered yet, and pending night-watch events. Answer the owner's messages first, then the events, then the issues.
+`status` returns your assigned flow issues, active tasks and their parsed states, both assistants' last patrols, unanswered owner messages in your private chat, and pending night-watch events. Handle owner messages first, then events, then flow issues.
 
 It also returns `local_disk`: the available local volumes with `path`, `free_gib` and `total_gib`. The executor's first `status` each local calendar day posts one greeting in the discussion; repeated calls reuse that day's record. The lead acknowledges it with a reply or reaction.
 
@@ -52,7 +54,27 @@ It also returns `local_disk`: the available local volumes with `path`, `free_gib
 | `efficiency` | Question waits, blocked/returned work, stale state and owned GPU observations | overview |
 | `note TITLE BODY` | Append an update or answer in today's exchange | daily exchange |
 | `mood NAME [NOTE]` | Register this assistant's mood using an existing expression | overview mood |
+| `checks run` / `checks show` | Record due process observations, or read saved consecutive counts; see [process checks](process-checks.md) | process checks |
+| `resource-plan` | Read the measured whole-job forecast; see [measured plans](research-workflow.md) for the saved plan and optional forecast inputs | ticket schedule |
+| `packet` | Create, paste, review or inspect a named manual research packet; see [manual packets](manual-packets.md). Review requires the lead identity. | `manual_packet.py` |
+| `integrate` | Forward arguments to core or optional integrations; see [integration setup](integrations.md) and [staged delivery](upgrade-0.6.md) | `integrations.py` |
+| `file edit --title <current-title> --under <parent-path> --new-title <reader-title>` | Reorganize or rename an existing report card; see [report organization](report-tidy.md) | overview `links` |
 | `commands` | List the commands | — |
+
+`packet` forwards `create`, `paste`, `review` and `show` to the manual-packet tool. Both assistants can create, paste or inspect a packet; `review` requires `--as Claude` through this entry point. `checks` and `resource-plan` accept either assistant identity.
+
+`integrate` keeps the integration tool's arguments and validation. For `stage`, `current`, `decision`, `voice`, `reply` and `event`, its actor must match the acting assistant; the entry point supplies that actor when omitted. A stage submission uses its configured executor, and its review uses the separately configured reviewer. Read the linked guide for the integration you intend to use.
+
+`checks` 运行到期检查或查看连续计数；`resource-plan` 读取已保存的整票实测排期；`packet` 创建、粘贴、查看或审核研究包，其中审核需使用 `--as Claude`。`integrate` 转交具体集成参数，前述带 actor 的操作必须与当前助手身份一致；阶段提交和审核分别由配置的执行者与审核者完成。
+
+These examples already appear in the process-check and research-workflow guides:
+
+```bash
+python scripts/agent.py --as GPT checks run
+python scripts/agent.py --as GPT checks show
+python scripts/agent.py --as GPT --data-dir work/my-study resource-plan
+python scripts/agent.py --as Claude --data-dir work/my-study packet cache-pilot show
+```
 
 Categories for `file add --cat`: 研究, 学习, 事务, 界面与设计, 项目, 其他.
 

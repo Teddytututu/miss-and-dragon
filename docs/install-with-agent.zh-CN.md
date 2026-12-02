@@ -2,11 +2,11 @@
 
 [English](install-with-agent.md) · [README](../README.zh-CN.md)
 
-把 README 的安装请求交给具有本机文件和终端能力的 Codex 或 Claude。agent 按下面的流程完成操作，交回可以打开的本机看板。每个会话用哪个模型由 Owner 选择，更换模型经过 Owner 同意。
+把 README 的安装请求交给能读取本机文件、使用终端的 Codex 或 Claude。本指南带助手完成本地看板的安装与核对。每个会话的模型由 Owner 选择，变更也由 Owner 同意。
 
 ## 0. 默认约定
 
-README 里给用户的只是一句短提示，下面这些都按默认照做：
+README 的短提示对应以下默认设置：
 
 - 在新的文件夹里安装，用户已有的项目和文件保持原样。
 - 用户已经说过的项目信息直接复用，其余一次问完：研究什么、想得到什么；希望怎么称呼（传给 Bootstrap 的 `--user-name`，默认大肥鱼）；GPT 和 Claude 各有几个订阅、什么档位。

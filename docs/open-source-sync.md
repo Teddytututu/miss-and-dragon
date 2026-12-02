@@ -1,6 +1,6 @@
 # Daily open-source sync
 
-The owner can enable daily maintenance with `"open_source_sync": {"enabled": true}` in the local project settings. Keep a dedicated checkout and work on `sync/YYYY-MM-DD`.
+To enable daily maintenance, set `"open_source_sync": {"enabled": true}` in the local project settings. Use a dedicated checkout and the branch `sync/YYYY-MM-DD`.
 
 1. Compare local workflow improvements with the public version. Choose changes that work for another project; keep identities, accounts, private conversations and deployment settings local. Normally observe a new change for a day; an explicitly requested batch follows the owner’s chosen scope.
 2. Port each improvement using the public project’s names and existing structure. Give each behavior change a focused test. Use one reviewable commit per improvement and the owner’s configured noreply author.

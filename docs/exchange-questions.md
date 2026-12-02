@@ -1,6 +1,6 @@
 # Questions and execution choices
 
-Use agent.py ask for a lead decision and agent.py note for an implementation update. The question heading opens the request; wording such as “please confirm” in an ordinary note remains part of that note.
+Use agent.py ask when the lead needs to decide, and agent.py note to report implementation work. The question heading creates a tracked request. Writing “please confirm” in an ordinary note does not create one.
 
 Numbered answers close the question with the same identifier. The caption may change while the identifier stays fixed. Existing questions without identifiers continue to close by matching their original title.
 

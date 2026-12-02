@@ -9,6 +9,6 @@
 7. Review weekly: remove expired rules, duplicates and checks that create noise.
 8. The lead maintains shared prompts. Executors propose edits through a note; the owner chooses models and approves model changes.
 
-The lifecycle check reads project-local `instructions.md` or `当前指令.md` and exported host prompts in `attachments/wake-prompts.json`, an object mapping role names to prompt text. It reports standing instructions above 4500 characters, wake prompts above 1200, dense internal terms and standing instructions that name archived tasks. The check reports to the lead; it leaves host settings with the existing owner-controlled setup.
+The lifecycle check reads project-local `instructions.md` or `当前指令.md`, plus host prompts exported to `attachments/wake-prompts.json` as role-to-text mappings. It flags standing instructions above 4500 characters, wake prompts above 1200, dense internal terms and references to archived tasks in standing instructions. The lead receives the report; host settings remain under the owner's control.
 
 Use [plain exchange notes](plain-notes.md) for result-first coordination. Owners may configure a response self-check for their lead assistant.

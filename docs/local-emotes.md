@@ -1,6 +1,6 @@
 # Optional local Bilibili reactions / 可选本机 B 站表情
 
-Unicode is the default. When the installer asks whether to add Bilibili reactions, choose the default to continue with Unicode, or use `--download-emotes` to get this guide and the selected data directory. For an existing project:
+The board uses Unicode reactions by default. During setup, you can keep that choice or use `--download-emotes` to request this guide and the selected data directory. For an existing project:
 
 ```sh
 python scripts/onboarding.py emotes --download-emotes --data-dir data

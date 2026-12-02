@@ -1,6 +1,6 @@
 # Optional shared-resource guard / 可选共享资源守卫
 
-The guard observes configured shared resources and produces bounded events for the original assistant session. Deployment configuration defines approved users, reserved devices, capacity floors, running-job identities and sampling intervals.
+A shared-resource guard watches the resources selected in the deployment configuration and sends events to the original assistant session. That configuration defines approved users, reserved devices, minimum free capacity, running-job identities and sampling intervals.
 
 - Attribute GPU processes by user and verified process identity; efficiency totals include the acting assistant's owned observations.
 - Record timestamped snapshots. Missing or stale observations produce an observation event, with the last valid identity retained for comparison.
