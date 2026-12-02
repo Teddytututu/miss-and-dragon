@@ -209,11 +209,10 @@ def main(argv=None):
     data = str(a.data_dir)
     try:
         if a.command=='integrate':
-            args=list(a.arguments)
-            if args and args[0] in {'stage','current','decision','voice','reply','event'}:
-                if '--actor' in args and args[args.index('--actor')+1]!=a.who:raise ValueError('Use the acting assistant identity')
-                if '--actor' not in args:args.extend(['--actor',a.who])
-            ok,out,err=run_script('integrations.py',['--data-dir',data,*args]);return emit(ok,name,out,err)
+            from scripts import integrations
+            parsed=integrations.parse_args(['--data-dir',data,*a.arguments],default_actor=a.who)
+            if hasattr(parsed,'actor') and parsed.actor!=a.who:raise ValueError('Use the acting assistant identity')
+            return emit(True,name,integrations.execute(parsed))
         if a.command=='resource-plan':
             from board import ticket_schedule
             path=storage.relative_file(a.data_dir,'attachments/resource-plan.json')
@@ -221,9 +220,10 @@ def main(argv=None):
         if a.command=='packet':
             from board.research_view import packet_folder
             folder=packet_folder(a.data_dir,a.packet_name)
-            if a.packet_args and a.packet_args[0]=='review' and a.who!='Claude':raise PermissionError('Lead review uses --as Claude')
-            ok,out,err=run_script('manual_packet.py',['--packet-dir',str(folder),*a.packet_args])
-            return emit(ok,name,out,err)
+            from scripts import manual_packet
+            parsed=manual_packet.parse_args(['--packet-dir',str(folder),*a.packet_args])
+            if parsed.action=='review' and a.who!='Claude':raise PermissionError('Lead review uses --as Claude')
+            return emit(True,name,manual_packet.execute(parsed))
         if a.command=='checks':
             from board import checks
             return emit(True,name,checks.run(a.data_dir,show_only=a.op=='show'))
@@ -264,7 +264,7 @@ def main(argv=None):
         if a.command == 'events' and not a.ack:
             events = storage.read(lifecycle.data_file(a.data_dir, 'attachments/night-watch/events.json'), {'events': []})
             return emit(True, name, events.get('events', []))
-    except ValueError as error:
+    except (ValueError,OSError) as error:
         return emit(False, name, error=str(error))
     if a.command == 'task':
         argv2 = [a.action, a.task, '--by', a.who, '--data-dir', data]

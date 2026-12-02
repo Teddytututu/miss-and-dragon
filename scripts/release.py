@@ -26,7 +26,7 @@ def files():
     names+=['scripts/'+n for n in ['bootstrap.py','install_deps.py','verify.py','onboarding.py','provider_bridge.py','artwork.py','maintenance.py','task_number.py','workers.py','post_message.py','update_state.py','patrol.py','react.py','install-startup.ps1','watchdog.ps1','release.py','night_watch.py','run_queue.py','install_night_watch.py','install-night-watch.ps1']]
     names+=['docs/'+n for n in ['assets.md','agent-schedules.md','provider-bridge.md','patrol.md','quota.md','quota-scenarios.md','customization.md','private-repository.md','validation.md','third-party-notices.md','night-watch.md']]
     names+=['demo/overview.json','demo/board.md']
-    names += [p.relative_to(ROOT).as_posix() for p in (ROOT/'tests').glob('test_v0*.py')]
+    names += [p.relative_to(ROOT).as_posix() for p in (ROOT/'tests').glob('test_*.py')]
     names += ['board/visual.css','board/favicon-32.png','board/apple-touch-icon.png']
     names += ['board/agent_tools.py','board/notebook.css','board/XiaolaiSC-subset.woff2','board/Xiaolai-OFL.txt','CHANGELOG.md','CHANGELOG.zh-CN.md','docs/optional-event-bridge.md','docs/optional-resource-guard.md','docs/system-map.svg','docs/system-map-captions.md','docs/v04-pink.png','docs/v04-blue.png']
     names += ['board/i18n.js','board/i18n.css','board/help.en.html','tests/i18n.test.cjs','docs/languages.md','docs/languages.zh-CN.md']

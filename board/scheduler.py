@@ -49,7 +49,7 @@ def compute_schedule(agents,work,previous=None,now=None,cadence=None):
         reset_hours=prev.get('smoothed_reset_hours',hours) if same else smooth(hours,'smoothed_reset_hours')
         budget=remaining/max(reset_hours,.5)
         active=number(jobs.get('active',0));review=number(jobs.get('review',0));mentioned=bool(jobs.get('mentioned'))
-        deadline=jobs.get('deadline_unix');urgent=deadline is not None and 0<=number(deadline)-now<=7200
+        deadline=jobs.get('deadline_unix');urgent=deadline is not None and 0<=number(deadline,high=float("inf"))-now<=7200
         paused=raw<.1 and not mentioned and review==0
         interval=min(240,max(20,60*cost/(.3*max(budget,1e-12))))
         reason='按每小时额度分配巡检'
@@ -102,7 +102,7 @@ def work_state(root):
         if name not in work:continue
         status=t.get('status','')
         if not status.startswith(('done','completed','通过','完成','已完成','取消','已取消','收回')):work[name]['unfinished']=work[name].get('unfinished',0)+1
-        if status in ['review','待验收']:work[name]['review']=work[name].get('review',0)+1
+        if status in ['review','待验收'] or status.startswith('delivered'):work[name]['review']=work[name].get('review',0)+1
         elif status.startswith(('doing','进行中','在跑')):work[name]['active']=work[name].get('active',0)+1
         if t.get('deadline_unix'):work[name]['deadline_unix']=min(work[name].get('deadline_unix',float('inf')),t['deadline_unix'])
     from .project import all_posts,session_message

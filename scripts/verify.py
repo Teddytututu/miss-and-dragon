@@ -13,7 +13,7 @@ def main():
     sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'scripts'))
     from install_deps import project_temp
     if os.name=='nt' and sys.version_info>=(3,13):tempfile.mkdtemp=project_temp
-    suite=unittest.defaultTestLoader.discover(str(ROOT/'tests'),pattern='test_v0*.py')
+    suite=unittest.defaultTestLoader.discover(str(ROOT/'tests'),pattern='test_*.py')
     return 0 if unittest.TextTestRunner(verbosity=1).run(suite).wasSuccessful() else 1
 
 if __name__=='__main__':raise SystemExit(main())

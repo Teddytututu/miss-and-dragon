@@ -67,10 +67,10 @@ Full page: [pink notebook](https://raw.githubusercontent.com/Teddytututu/miss-an
 - **Human in the loop, with work that keeps moving.** You set the direction and make the key choices. The assistants carry on with agreed work and bring decisions back to you together.
 - **One task board, several directions at once.** Give each assistant a clear job and follow parallel projects through a readable view of progress, results and next steps.
 - **One desk for work, study and personal life.** Messages, plans, learning materials and project files share a single entrance, with clear categories and archives.
-- **Clearer context, lower token use.** Programs package the messages, tasks and files needed for the next action, so the assistants spend their context and quota on useful work.
+- **Context prepared for the next action.** Programs package the relevant messages, tasks and files for the assistants to read together.
 - **Move through work like a GALGAME.** Talk with characters, make choices and watch the story advance through learning goals, finished tasks and new results.
 - **Let Claude and GPT play to their strengths.** Claude handles thinking, planning and judgment; GPT takes on coding, backend work and execution, keeping day-to-day work cost-effective.
-- **Agents that grow with you.** Claude and GPT get better as you use them: your corrections, preferences and past mistakes go into their role cards and rule files, and the teamwork gets smoother every day.
+- **Corrections recorded for later work.** Your corrections, preferences and past mistakes go into role cards and rule files that Claude and GPT read when recovering project context.
 
 ## How it works
 
@@ -100,7 +100,7 @@ One 24-hour rental spent only 53% of the time computing. Now the work is prepare
 Dragon used to handle one thing and go back to sleep. Now every wake goes through all open work, and it sleeps only when nothing is left.
 
 **The backend stopped overnight and nobody noticed?**
-One badly formatted record made the night watch stall for 9.5 hours. Now records are format-checked before they are written, so a bad one never gets in.
+One badly formatted record made the night watch stall for 9.5 hours. Now the record-writing entry validates the required format before saving.
 
 <img src="docs/images/mistake-to-program.svg" alt="Repeated mistakes become executable safeguards" width="900">
 

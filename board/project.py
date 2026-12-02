@@ -133,11 +133,14 @@ def initialize(root,name,question='',deliverable='',user_name='大肥鱼',demo=F
 def configure(root,question,deliverable,user_name=None):
     if not isinstance(question,str) or not isinstance(deliverable,str) or not question.strip() or not deliverable.strip() or len(question)>2000 or len(deliverable)>2000:raise ValueError('Provide one research question and a concrete deliverable')
     with storage.locked(root):
-        p=storage.read(root/'project.json');p.update(question=question.strip(),deliverable=deliverable.strip(),onboarding_complete=True)
+        p=storage.read(root/'project.json');first_configuration=not p.get('onboarding_complete')
+        p.update(question=question.strip(),deliverable=deliverable.strip(),onboarding_complete=True)
         if user_name is not None:
             if not isinstance(user_name,str) or not 1<=len(user_name.strip())<=40:raise ValueError('Display name within 40 characters')
             p['user_name']=user_name.strip()
-        storage.write(root/'project.json',p);o=storage.read(root/'overview.json');o['todo']=[];o['progress_lines']=[dict(line=p['name'],text=p['question'])];o['tree'][0].update(summary=p['deliverable'],status='doing');storage.write(root/'overview.json',o)
+        storage.write(root/'project.json',p)
+        if first_configuration:
+            o=storage.read(root/'overview.json');o['todo']=[];o['progress_lines']=[dict(line=p['name'],text=p['question'])];o['tree'][0].update(summary=p['deliverable'],status='doing');storage.write(root/'overview.json',o)
     return p
 
 
