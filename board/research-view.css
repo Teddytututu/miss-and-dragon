@@ -1,5 +1,8 @@
 .resource-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:12px}
-.resource-toolbar button,.packet-open{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+.resource-toolbar button,.packet-open{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.resource-runway{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e8f6ee;color:#1e6a45;border:1px solid #b5dfc7}
+.resource-runway.is-low{background:#fff0ea;color:#b83227;border:1.5px solid #f09589}
+.resource-runway-btn{border:0!important;background:transparent!important;color:inherit!important;padding:0 2px!important;text-decoration:underline;font:inherit;cursor:pointer}
 .resource-viewport{overflow:auto;touch-action:pan-x pan-y;cursor:grab;max-height:460px;border:1px solid var(--line);border-radius:8px;overscroll-behavior:contain}
 .resource-viewport.dragging{cursor:grabbing;touch-action:none}
 .resource-grid{position:relative;min-width:100%;font:12px/1.5 var(--body-font);background:var(--paper)}

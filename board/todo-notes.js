@@ -1,14 +1,16 @@
-/* Existing paper wall, with owner-authored notes and reversible completion. */
+/* Existing paper wall, with owner-authored notes, collapsible details, and instant optimistic tear. */
 (() => {
   'use strict';
-  const nodes=new Map(), busy=new Set();
-  let config={},lastKey='',archive,announcementTimer;
+  const nodes=new Map(), busy=new Set(), detailOpen=new Set();
+  let config={},lastKey='',undoBar,undoTimer,announcementTimer;
   const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
   const uuid=()=>crypto.randomUUID();
+  const en=()=>document.documentElement.lang.startsWith('en');
+  const tr=(zh,english)=>en()?english:zh;
   const timeLabel=value=>new Date(value).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
   async function send(payload) {
     const response=await fetch('/api/todo/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-    const data=await response.json();if(!response.ok)throw Error(data.error||'请重试保存。');return data;
+    const data=await response.json();if(!response.ok)throw Error(data.error||tr('请重试保存。','Please retry saving.'));return data;
   }
   function announce(text) {
     let n=document.getElementById('note-announcement');
@@ -17,23 +19,117 @@
     n.textContent=text;
     announcementTimer=setTimeout(()=>n.remove(),4000);
   }
+  function undo(result) {
+    if(!result?.undo_token)return;
+    clearTimeout(undoTimer);undoBar?.remove();
+    undoBar=make('aside','note-undo');undoBar.setAttribute('role','status');
+    const button=make('button','note-undo-link',tr('撤回','Undo'));button.type='button';
+    undoBar.append(make('span','',tr('已撕掉 · ','Done · ')),button);document.body.append(undoBar);
+    button.onclick=async()=>{
+      button.disabled=true;
+      try {const data=await send({op:'undo',token:result.undo_token});clearTimeout(undoTimer);undoBar.remove();render(data.todo,data.todo_done,config);config.refresh?.();}
+      catch(e){announce(e.message);button.disabled=false;}
+    };
+    const ms=result.undo_until?Math.max(0,result.undo_until*1000-Date.now()):5000;
+    undoTimer=setTimeout(()=>undoBar.remove(),ms);
+  }
+  async function tear(node,row) {
+    if(busy.has(row.note_id))return;
+    busy.add(row.note_id);node.setAttribute('aria-busy','true');
+    node.classList.add('note-tearing');
+    const anim=new Promise(resolve=>setTimeout(resolve,260));
+    try {
+      const [result]=await Promise.all([send({op:'done',id:row.note_id,client_id:uuid()}), anim]);
+      render(result.todo,result.todo_done,config);undo(result);config.refresh?.();
+    }catch(e){
+      node.classList.remove('note-tearing');
+      announce(e.message);
+    }
+    finally{busy.delete(row.note_id);node.removeAttribute('aria-busy');node.classList.remove('note-tearing');}
+  }
   async function schedule(node,row) {
     if(busy.has(row.note_id))return;
     busy.add(row.note_id);node.setAttribute('aria-busy','true');
     try {
       const result=await send({op:'schedule',id:row.note_id,client_id:uuid()});
-      render(result.todo,result.todo_done,config);config.refresh?.();announce('已放进今天，等助手排时间。');
+      render(result.todo,result.todo_done,config);config.refresh?.();announce(tr('已放进今天，等助手排时间。','Added to today for scheduling.'));
     }catch(error){announce(error.message);}
     finally{busy.delete(row.note_id);node.removeAttribute('aria-busy');}
   }
+  function shortTitle(row) {
+    if (row.short_title) return row.short_title;
+    const raw = String(row.what || '').trim();
+    if (Array.from(raw).length <= 32) return raw;
+    const cut = raw.split(/[：:。；;]/)[0];
+    if (Array.from(cut).length >= 6 && Array.from(cut).length <= 28) return cut;
+    return Array.from(raw).slice(0, 28).join('') + '…';
+  }
+  function shortHow(row) {
+    const raw = String(row.brief || row.how || '').trim();
+    if (!raw) return '';
+    const first = raw.split(/[；;。]/)[0].trim();
+    return Array.from(first).length > 56 ? Array.from(first).slice(0, 54).join('') + '…' : first;
+  }
+  function renderDetailPanel(node, row) {
+    let panel = node.querySelector('.note-detail-panel');
+    const isOpen = detailOpen.has(row.note_id);
+    const btn = node.querySelector('.note-detail-trigger');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(isOpen));
+      btn.textContent = isOpen ? tr('收起详情','Hide details') : tr('详情','Details');
+      btn.classList.toggle('is-open', isOpen);
+    }
+    if (!isOpen) { if (panel) panel.hidden = true; return; }
+    if (!panel) {
+      panel = make('div', 'note-detail-panel');
+      node.insertBefore(panel, node.querySelector('.note-replies') || node.querySelector('.note-actions'));
+    }
+    panel.hidden = false;
+    panel.replaceChildren();
+    const addField = (label, value) => {
+      if (!value) return;
+      const item = make('div', 'note-detail-row');
+      item.append(make('strong', 'note-detail-k', label));
+      const val = make('div', 'note-detail-v');
+      if (Array.isArray(value)) {
+        const ul = make('ul', 'note-detail-list');
+        for (const v of value) ul.append(make('li', '', String(v)));
+        val.append(ul);
+      } else {
+        val.append(config.linkOrText ? config.linkOrText(String(value)) : document.createTextNode(String(value)));
+      }
+      item.append(val);
+      panel.append(item);
+    };
+    const project = row.project || row.line || '';
+    if (project) {
+      const badge = make('div', 'note-detail-project');
+      badge.append(make('span', 'note-project-pill', tr('所属项目 · ','Project · ') + project));
+      panel.append(badge);
+    }
+    const fullDesc = row.detail || (shortTitle(row) !== row.what ? row.what : '');
+    addField(tr('详细说明','Context'), fullDesc);
+    addField(tr('为什么要做','Why it matters'), row.why);
+    addField(tr('参考做法','Suggested steps'), row.how);
+    addField(tr('决策参考','Decision notes'), row.decision || row.options);
+    if (!panel.childElementCount) panel.append(make('div', 'muted small', tr('暂无更多补充细节。','No extra details recorded.')));
+  }
+  function toggleDetail(node, row) {
+    if (detailOpen.has(row.note_id)) detailOpen.delete(row.note_id);
+    else detailOpen.add(row.note_id);
+    renderDetailPanel(node, row);
+  }
   function menu(node,row) {
     let action;
-    const dialog=make('dialog','note-menu');dialog.setAttribute('aria-label','便利贴操作');
-    const reply=make('button','','回一句'),today=make('button','','放进今天'),cancel=make('button','','取消');
-    for(const button of [reply,today,cancel])button.type='button';
-    dialog.append(reply,today,cancel);document.body.append(dialog);
+    const dialog=make('dialog','note-menu');dialog.setAttribute('aria-label',tr('便利贴操作','Note actions'));
+    const detail=make('button','',tr('查看详情','Details')),reply=make('button','',tr('回一句','Reply')),today=make('button','',tr('放进今天','Move to today')),cancel=make('button','',tr('取消','Cancel'));
+    for(const button of [detail,reply,today,cancel])button.type='button';
+    dialog.append(detail,reply,today,cancel);document.body.append(dialog);
     const close=()=>dialog.close();
-    reply.onclick=()=>{action=()=>write(node,row);close();};today.onclick=()=>{action=()=>schedule(node,row);close();};cancel.onclick=close;
+    detail.onclick=()=>{action=()=>toggleDetail(node,node._noteRow||row);close();};
+    reply.onclick=()=>{action=()=>write(node,node._noteRow||row);close();};
+    today.onclick=()=>{action=()=>schedule(node,node._noteRow||row);close();};
+    cancel.onclick=close;
     dialog.addEventListener('close',()=>{dialog.remove();if(action)action();else if(node.isConnected)node.focus({preventScroll:true});});
     dialog.onclick=event=>{if(event.target===dialog){const rect=dialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)close();}};
     dialog.showModal();
@@ -62,10 +158,10 @@
   function write(node,row) {
     if(node.querySelector('.note-write')){node.querySelector('input').focus();return;}
     const form=make('form','note-write'),input=make('input'),status=make('span','note-write-status');
-    const bar=make('div','note-write-bar'),count=make('span','note-write-count','0/40'),cancel=make('button','note-write-cancel','取消'),ok=make('button','note-write-send','发送');
+    const bar=make('div','note-write-bar'),count=make('span','note-write-count','0/40'),cancel=make('button','note-write-cancel',tr('取消','Cancel')),ok=make('button','note-write-send',tr('发送','Send'));
     cancel.type='button';ok.type='submit';
-    input.type='text';input.maxLength=40;input.placeholder='写一句…';input.autocomplete='off';
-    input.setAttribute('aria-label','回复便利贴：'+row.what);status.setAttribute('role','status');
+    input.type='text';input.maxLength=40;input.placeholder=tr('写一句…','Write a reply…');input.autocomplete='off';
+    input.setAttribute('aria-label',tr('回复便利贴：','Reply to note: ')+row.what);status.setAttribute('role','status');
     bar.append(count,cancel,ok);form.append(input,bar,status);node.append(form);input.focus();
     const close=()=>{form.remove();node.querySelector('.note-reply-trigger')?.focus();};
     input.oninput=()=>{const n=Array.from(input.value).length;count.textContent=n+'/40';count.classList.toggle('full',n>=40);};
@@ -75,7 +171,7 @@
     form.onsubmit=async e=>{
       e.preventDefault();e.stopPropagation();const text=input.value.trim();
       if(!text||input.disabled)return;
-      if(Array.from(text).length>40){status.textContent='最多40字';return;}
+      if(Array.from(text).length>40){status.textContent=tr('最多40字','Max 40 characters');return;}
       input.disabled=true;status.textContent='';
       try {const result=await send({op:'reply',id:row.note_id,text,client_id:uuid()});form.remove();render(result.todo,result.todo_done,config);config.refresh?.();}
       catch(error){status.textContent=error.message;input.disabled=false;input.focus();}
@@ -88,7 +184,7 @@
     });
     const cancel=()=>{clearTimeout(timer);start=null;};
     node.addEventListener('pointerdown',event=>{
-      if(event.pointerType!=='touch'||event.target.closest('a,button,input,form'))return;
+      if(event.pointerType!=='touch'||event.target.closest('a,button,input,form,.note-detail-panel'))return;
       start={x:event.clientX,y:event.clientY};
       timer=setTimeout(()=>{start=null;menu(node,node._noteRow);},550);
     });
@@ -97,44 +193,45 @@
   }
   function card(row) {
     let node=nodes.get(row.note_id);
+    const titleText=shortTitle(row), previewHow=shortHow(row);
     if(!node){
       const wc=config.whenClass(row.when||'');node=make('div','todo-item '+wc);node.dataset.noteId=row.note_id;
-      const top=make('div','todo-top');top.append(make('span','todo-what',row.what),make('span','todo-when '+wc,row.when||''));node.append(top);
-      if(row.why)node.append(make('div','muted small',row.why));
-      if(row.how){const h=make('div','small todo-how');h.append(config.linkOrText(row.how));node.append(h);}
-      node.dataset.wallText=node.textContent;node.tabIndex=0;node.setAttribute('aria-label',row.what+'，回车写一句');
-      const actions=make('div','note-actions'),reply=make('button','note-reply-trigger','✎ 回一句');reply.type='button';reply.setAttribute('aria-label','回复便利贴：'+row.what);reply.onclick=()=>write(node,row);actions.append(reply);node.append(actions);
-      const drag=make('button','note-schedule-drag','⋮⋮');drag.type='button';drag.draggable=true;drag.title='拖进今天';drag.setAttribute('aria-label','拖进今天：'+row.what);
+      const top=make('div','todo-top');top.append(make('span','todo-what',titleText),make('span','todo-when '+wc,row.when||''));node.append(top);
+      if(previewHow){const h=make('div','small todo-how');h.textContent=previewHow;node.append(h);}
+      node.dataset.wallText=node.textContent;node.tabIndex=0;node.setAttribute('aria-label',titleText+'，回车写一句');
+      const actions=make('div','note-actions');
+      const drag=make('button','note-schedule-drag','⋮⋮');drag.type='button';drag.draggable=true;drag.title=tr('拖进今天','Drag to today');drag.setAttribute('aria-label',tr('拖进今天：','Move to today: ')+titleText);
       drag.ondragstart=event=>{event.dataTransfer.setData('application/x-board-note',row.note_id);event.dataTransfer.effectAllowed='move';event.dataTransfer.setDragImage(node,16,16);};
-      drag.onclick=()=>schedule(node,row);actions.prepend(drag);
+      drag.onclick=()=>schedule(node,node._noteRow||row);
+      const detailBtn=make('button','note-detail-trigger',tr('详情','Details'));detailBtn.type='button';detailBtn.setAttribute('aria-expanded','false');detailBtn.setAttribute('aria-label',tr('查看详情：','Details: ')+titleText);
+      detailBtn.onclick=e=>{e.stopPropagation();toggleDetail(node,node._noteRow||row);};
+      const reply=make('button','note-reply-trigger',tr('✎ 回一句','✎ Reply'));reply.type='button';reply.setAttribute('aria-label',tr('回复便利贴：','Reply to note: ')+titleText);reply.onclick=()=>write(node,node._noteRow||row);
+      actions.append(drag,detailBtn,reply);node.append(actions);
       gestures(node,row);nodes.set(row.note_id,node);
     }
     node._noteRow=row;
+    const what=node.querySelector('.todo-what');
+    if(what&&what.textContent!==titleText)what.textContent=titleText;
+    let how=node.querySelector('.todo-how');
+    if(previewHow){if(!how){how=make('div','small todo-how');node.querySelector('.todo-top').after(how);}if(how.textContent!==previewHow)how.textContent=previewHow;}else how?.remove();
     let returned=node.querySelector('.note-returned');
-    if(row.returned_yesterday&&!returned){returned=make('span','note-returned','昨天没做');node.querySelector('.todo-top').after(returned);}
+    if(row.returned_yesterday&&!returned){returned=make('span','note-returned',tr('昨天没做','Returned from yesterday'));node.querySelector('.todo-top').after(returned);}
     if(!row.returned_yesterday)returned?.remove();
+    renderDetailPanel(node,row);
     comments(node,row);return node;
-  }
-  function completed(rows) {
-    if(!archive){archive=make('details','todo-archive');archive.id='todo-archive';document.getElementById('todo-list').after(archive);}
-    archive.hidden=!rows.length;const opened=archive.open;
-    const summary=make('summary','','已处理 · '+rows.length),body=make('div','todo-archive-body');
-    const fill=()=>{if(body.childElementCount)return;for(const row of rows.slice().reverse()){
-      const line=make('div','todo-archive-line');line.append(make('span','',row.what),make('time','',row.done_at?timeLabel(row.done_at):''));body.append(line);
-    }};
-    archive.replaceChildren(summary,body);archive.open=opened;if(opened)fill();archive.ontoggle=()=>{if(archive.open)fill();};
   }
   function render(todo,done,options) {
     config=options||config;const box=document.getElementById('todo-list');
-    const key=JSON.stringify([todo,done]);if(key===lastKey)return;lastKey=key;
+    document.getElementById('todo-archive')?.remove();
+    const key=JSON.stringify([todo]);if(key===lastKey)return;lastKey=key;
     document.getElementById('todo-n').textContent=todo.length||'';
     const focus=document.activeElement,live=new Set(todo.map(row=>row.note_id));
-    for(const id of nodes.keys())if(!live.has(id))nodes.delete(id);
+    for(const id of nodes.keys())if(!live.has(id)){nodes.delete(id);detailOpen.delete(id);}
     const desired=todo.map(card),keep=new Set(desired);
     for(const child of [...box.children])if(!keep.has(child))child.remove();
     desired.forEach((node,i)=>{if(box.children[i]!==node)box.insertBefore(node,box.children[i]||null);});
-    if(!todo.length)box.append(make('div','muted','现在没有要你做的事。'));
-    if(focus?.isConnected)focus.focus({preventScroll:true});completed(done||[]);
+    if(!todo.length)box.append(make('div','muted',tr('现在没有要你做的事。','Nothing waiting for you right now.')));
+    if(focus?.isConnected)focus.focus({preventScroll:true});
   }
-  window.TodoNotes={render,attachToday};
+  window.TodoNotes={render,attachToday,tear};
 })();

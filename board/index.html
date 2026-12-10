@@ -924,6 +924,63 @@ html body #tree-body .tree-chain-on{border-color:var(--tree-accent)}
 body.result-drawer-resizing,body.result-drawer-resizing *{cursor:ew-resize!important;user-select:none!important}
 body.result-drawer-resizing iframe{pointer-events:none}
 @media(max-width:767px){#drawer{left:0;right:auto;width:100vw}#drawer-resize{display:none}}
+/* Collapsible settings panel, SVG day/night toggle, readable task typography, main projects, and draft/approved badges. */
+html.theme-pink .hero-hi:hover{background:var(--grid),#fffdfb}
+#nav-tools{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 6px;flex-wrap:wrap}
+#nav .v2-night,#nav #settings-toggle{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 9px;border:1px solid var(--line,#e3c6d3);border-radius:999px;background:var(--card,#fff);color:var(--ink);font:600 12px/1 var(--body-font);cursor:pointer;transition:transform .16s ease,border-color .16s ease}
+#nav .v2-night{width:32px;padding:0}
+#nav .v2-night:hover,#nav #settings-toggle:hover,#nav #settings-toggle[aria-expanded="true"]{border-color:var(--accent,#c2386f);transform:translateY(-1px)}
+html.theme-default #nav .v2-night:hover,html.theme-default #nav #settings-toggle:hover,html.theme-default #nav #settings-toggle[aria-expanded="true"]{border-color:var(--blue)}
+html.night{color-scheme:dark;--bg:#181622;--paper:#211e2d;--card:#211e2d;--ink:#f0eaf5;--muted:#a99eb8;--line:#3a334a}
+html.night body{background:var(--bg);color:var(--ink)}
+html.night.theme-pink .hero-hi,html.night.theme-pink .hero-hi:hover{background:var(--card)!important;border-color:var(--line)!important}
+html.night .v2-night{color:#ffe6a3}
+.settings-panel{position:fixed;left:186px;bottom:18px;z-index:85;width:min(340px,calc(100vw - 24px));padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);box-shadow:0 16px 40px rgba(45,20,38,.18);display:grid;gap:12px;font-size:13px}
+.settings-panel[hidden]{display:none}
+html.theme-pink .settings-panel{border:1.5px dashed #ebb9ce}
+@media(max-width:820px){.settings-panel{left:12px;right:12px;bottom:68px;width:auto}}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px dashed var(--line)}
+.settings-head strong{font-size:14px}
+.settings-close{border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;padding:2px 6px;cursor:pointer;border-radius:6px}
+.settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.settings-row-info{display:grid;gap:2px}
+.settings-row-info b{font-size:13px;font-weight:600}
+.settings-row-info span{font-size:11.5px;color:var(--muted);line-height:1.45}
+.settings-switch{position:relative;display:inline-flex;align-items:center;cursor:pointer;flex:none}
+.settings-switch input{position:absolute;opacity:0;width:0;height:0}
+.settings-switch i{width:38px;height:22px;border-radius:999px;background:color-mix(in srgb,var(--muted) 32%,transparent);position:relative;transition:background .18s ease}
+.settings-switch i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.22);transition:transform .18s ease}
+.settings-switch input:checked+i{background:var(--accent,#d6407c)}
+html.theme-default .settings-switch input:checked+i{background:var(--blue,#2b6cb0)}
+.settings-switch input:checked+i::after{transform:translateX(16px)}
+.settings-threshold{display:grid;gap:6px;padding-top:4px;border-top:1px dashed var(--line)}
+.settings-presets{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.settings-presets button{font:600 12px/1 var(--body-font);padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.settings-presets button.on{background:color-mix(in srgb,var(--accent,#d6407c) 14%,var(--card,#fff));border-color:var(--accent,#d6407c);color:var(--accent,#b4306a)}
+html.theme-default .settings-presets button.on{background:color-mix(in srgb,var(--blue) 14%,var(--card,#fff));border-color:var(--blue);color:var(--blue)}
+.settings-presets input[type=number]{width:62px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:600 12px var(--body-font);text-align:center}
+.settings-foot{font-size:11.5px;color:var(--muted);padding-top:6px;border-top:1px dashed var(--line)}
+.proj-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:12px;color:var(--muted)}
+.proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.proj-card{padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb,var(--card,#fff) 86%,transparent);display:flex;align-items:center;gap:10px}
+html.theme-pink .proj-card{border-style:dashed;border-color:#efc4d4}
+.proj-num{width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;flex:none;background:color-mix(in srgb,var(--accent,#d6407c) 14%,var(--card,#fff));color:var(--accent,#b4306a)}
+html.theme-default .proj-num{background:color-mix(in srgb,var(--blue) 13%,var(--card,#fff));color:var(--blue)}
+.proj-name{font-size:14px;font-weight:600;color:var(--ink);line-height:1.45}
+.tree-filter-pills{display:inline-flex;align-items:center;gap:4px}
+.tree-filter-pill{font:600 12px/1 var(--body-font);padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);cursor:pointer}
+.tree-filter-pill.on{background:color-mix(in srgb,var(--accent,#d6407c) 13%,var(--card,#fff));border-color:var(--accent,#d6407c);color:var(--accent,#b4306a)}
+.tree-page-draft,.tree-page-approved{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;margin-right:4px;flex:none}
+.tree-page-draft{background:#fff4e5;color:#9a5b13;border:1px solid #f2cf9b}
+.tree-page-approved{background:#e4f5ec;color:#1d6d46;border:1px solid #b4dfc8}
+.tree-report-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.tree-approve-btn{font:600 12px/1.4 var(--body-font);padding:4px 10px;border-radius:999px;border:1px dashed var(--accent,#c2386f);background:var(--card,#fff);color:var(--accent,#c2386f);cursor:pointer}
+.tree-approve-btn.is-approved{border-color:#4b9a6f;color:#1e6a45}
+#task-body .task-list>summary{font-size:14.5px;font-weight:700}
+#task-body .task-summary{padding:9px 8px;gap:10px}
+#task-body .task-summary .n{font-size:15px;line-height:1.5;font-weight:600}
+#task-body .task-timing,#task-body .task-timing .tt-text{font-size:13.5px;color:var(--ink);opacity:.82}
+#task-body .task-detail{font-size:13.5px;line-height:1.65}
 </style>
 <script>addEventListener('DOMContentLoaded',()=>{const tag=()=>{const fs=document.querySelectorAll('.room-compose');const n=window.BoardIdentity&&BoardIdentity.name?BoardIdentity.name('owner'):'';if(fs.length&&n&&n!=='owner'){fs.forEach(f=>f.setAttribute('data-composer-name',n));return true}return false};if(!tag()){let k=0;const i=setInterval(()=>{if(tag()||++k>40)clearInterval(i)},250)}const d=document.getElementById('quota-fold');if(!d)return;try{d.open=localStorage.getItem('quota-fold')==='1'}catch(_){}d.addEventListener('toggle',()=>{try{localStorage.setItem('quota-fold',d.open?'1':'0')}catch(_){}})});</script>
 <link rel="stylesheet" href="/room-collection.css">
@@ -947,7 +1004,7 @@ body.result-drawer-resizing iframe{pointer-events:none}
   <div class="brand"><span class="brand-people" role="group" aria-label="Claude头像"></span><b class="t-pink notebook-title">Miss &amp; Dragon</b><b class="t-blue notebook-title">Miss &amp; Dragon<br>研究工作台</b><small title="__SITE_TITLE__">__SITE_TITLE__</small></div>
   <a href="#todo"><i class="ni"><span class="ni-glyph">♡</span></i><span class="nav-label">需要你做的</span><span class="badge" id="todo-n"></span></a>
   <a href="#plan"><i class="ni"><span class="ni-glyph">✿</span></i><span class="nav-label">你的安排</span></a>
-  <a href="#progress"><i class="ni"><span class="ni-glyph">✦</span></i><span class="nav-label">研究进度</span></a>
+  <a href="#progress"><i class="ni"><span class="ni-glyph">✦</span></i><span class="nav-label">主要项目</span></a>
   <a href="#tree"><i class="ni"><span class="ni-glyph">❀</span></i><span class="nav-label">结果</span></a>
   <a href="#tasks"><i class="ni"><span class="ni-glyph">☁</span></i><span class="nav-label">正在做</span></a>
   <a href="#files"><i class="ni"><span class="ni-glyph">✎</span></i><span class="nav-label">报告与文件</span></a>
@@ -960,7 +1017,7 @@ body.result-drawer-resizing iframe{pointer-events:none}
 
   <section id="todo"><h2>需要你做的</h2><div class="card" id="todo-list"></div></section>
   <section id="plan"><h2>你的安排</h2><div id="plan-body"></div></section>
-  <section id="progress"><h2>研究进度</h2><div class="card" id="lines"></div><div id="runs"></div></section>
+  <section id="progress"><h2>主要项目</h2><div class="card" id="lines"></div><div id="runs"></div></section>
   <section id="tree"><h2>结果</h2><div id="tree-body"></div></section>
 <div class="drawer-bg" id="dbg"></div><aside class="drawer" id="drawer" aria-hidden="true" inert><button class="x" id="dx">关闭</button><div id="drawer-resize" role="separator" tabindex="0" aria-label="调节侧栏宽度" aria-controls="drawer" aria-orientation="vertical" title="左右拖动调宽，双击恢复默认，方向键微调"></div><div id="detail"></div></aside>
   <section id="tasks"><h2>正在做</h2><div class="card" id="task-body"></div></section>
@@ -1054,13 +1111,14 @@ function slotRow(s, isToday) {
 }
 function renderPlan(days) {
   const box = $('#plan-body'); box.replaceChildren();
-  const now = new Date(), tomorrow = new Date(now.getTime() + 864e5);
-  const today = now.getFullYear() + '-' + md(now), tom = tomorrow.getFullYear() + '-' + md(tomorrow);
-  let todayDay = null, tomDay = null; const later = [];
+  const now = new Date(), yesterday = new Date(now.getTime() - 864e5), tomorrow = new Date(now.getTime() + 864e5);
+  const yest = yesterday.getFullYear() + '-' + md(yesterday), today = now.getFullYear() + '-' + md(now), tom = tomorrow.getFullYear() + '-' + md(tomorrow);
+  let yestDay = null, todayDay = null, tomDay = null; const later = [];
   for (const d of days) {
     const ds = PlanChecks.dates(d.date, now);
     const first = ds[0], last = ds[ds.length - 1];
-    if (first && last < today) continue;                         // already past
+    if (first === yest && ds.length === 1) { yestDay = d; continue; }
+    if (first && last < today) continue;
     if (first === today && ds.length === 1) todayDay = d;
     else if (first === tom && ds.length === 1) tomDay = d;
     else later.push(d);
@@ -1070,6 +1128,7 @@ function renderPlan(days) {
   if (todayDay) for (const s of todayDay.items) t.append(slotRow(s, true)); else t.append(el('div', 'muted', '今天没有排具体安排。'));
   if(window.TodoNotes)TodoNotes.attachToday(t);
   box.append(t);
+  if (yestDay) { const [d, b] = fold('plan-yesterday', '昨天 · ' + yestDay.date, false); for (const s of yestDay.items) b.append(slotRow(s)); box.append(d); }
   if (tomDay) { const [d, b] = fold('plan-tomorrow', '明天 · ' + tomDay.date, false); for (const s of tomDay.items) b.append(slotRow(s)); box.append(d); }
   if (later.length) { const [d, b] = fold('plan-later', '后面的安排', false);
     for (const day of later) { b.append(el('div', 'later-day', day.date)); for (const s of day.items) b.append(slotRow(s)); }
@@ -1077,10 +1136,27 @@ function renderPlan(days) {
 }
 
 const CODE = /（?\(?T\d{3}\)?）?/g;
-function taskNames(groups) { const m = {}; for (const g of groups || []) for (const t of g.tasks) m[t.id] = t.name; return m; }
+function stripIds(text) {
+  return String(text || '')
+    .replace(/（\s*T\d{3}R?\s*）|\(\s*T\d{3}R?\s*\)|(?<![A-Za-z0-9])T\d{3}R?(?:[-_][A-Za-z0-9]+)?(?![A-Za-z0-9])/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[·:：、\s]+/, '')
+    .trim();
+}
+function taskNames(groups) { const m = {}; for (const g of groups || []) for (const t of g.tasks) m[t.id] = stripIds(t.name); return m; }
 function renderProgress(o) {
   const L = $('#lines'); L.replaceChildren();
-  for (const p of o.progress_lines || []) { const r = el('div', 'line'); r.append(el('b', null, p.line), el('span', null, p.text)); L.append(r); }
+  const meta = el('div', 'proj-meta');
+  meta.append(el('span', null, '当前聚焦的主要方向'), el('span', null, '每周定期整合更新'));
+  L.append(meta);
+  const grid = el('div', 'proj-grid');
+  const items = o.progress_lines || [];
+  items.forEach((p, idx) => {
+    const card = el('div', 'proj-card');
+    card.append(el('span', 'proj-num', String(idx + 1)), el('span', 'proj-name', stripIds(p.line || p.title || '')));
+    grid.append(card);
+  });
+  if (items.length) L.append(grid);
   const names = taskNames(o.task_groups), R = $('#runs'); R.replaceChildren();
   // Running experiments already show in the results tree and the task list; the separate run panel is retired.
   if (!o.show_runs) return;
@@ -1149,14 +1225,14 @@ function showDetail(n, byTitle, key) {
   selKey = key; const box = $('#detail'); box.replaceChildren();
   document.querySelectorAll('.nd').forEach(x => x.classList.toggle('sel', x.dataset.key === key));
   const st = ST[n.status] || ST.doing;
-  const h = el('h3'); h.id='result-detail-title'; h.append(el('span', 'chip ' + st[1], st[0]), el('span', null, n.title)); box.append(h);
-  if (n.image) { const f = el('figure', 'dhero'), im = el('img'); im.src = '/chat-img/' + n.image; im.alt = n.title; im.loading = 'lazy';
+  const h = el('h3'); h.id='result-detail-title'; h.append(el('span', 'chip ' + st[1], st[0]), el('span', null, treeCleanTitle(n.title))); box.append(h);
+  if (n.image) { const f = el('figure', 'dhero'), im = el('img'); im.src = '/chat-img/' + n.image; im.alt = treeCleanTitle(n.title); im.loading = 'lazy';
     wireImageZoom(im, [n.image], 0); f.append(im); if (n.image_caption) f.append(el('figcaption', null, n.image_caption)); box.append(f); }
-  if (n.summary) box.append(el('div', 'dsummary st-' + (n.status || 'doing'), n.summary));
+  if (n.summary) box.append(el('div', 'dsummary st-' + (n.status || 'doing'), treeStripIds(n.summary)));
  const relations = el('div', 'tree-relations');
  for (const [direction, label] of [['from', '← 起因：'], ['to', '引出 →：']]) {
    for (const title of n[direction] || []) {
-     const jump = el('button', 'tree-relation', label + title); jump.type = 'button';
+     const jump = el('button', 'tree-relation', label + treeCleanTitle(title)); jump.type = 'button';
      jump.onclick = () => { closeDrawer(); treeJump(title); }; relations.append(jump);
    }
  }
@@ -1165,9 +1241,29 @@ function showDetail(n, byTitle, key) {
    chain.onclick = () => { closeDrawer(); treeToggleChain(n); }; relations.append(chain);
  }
  if(relations.childElementCount)box.append(relations);
-  const ts = (n.tasks || []).map(id => BOARD.tasks.find(t => t.id === id) || {id, status: ''});
-  if (ts.length) { box.append(el('h4', null, '相关的活')); ts.forEach(t => { const r = el('div', 'dtask'), stt = plainStatus(t);
-      r.append(el('span', 'chip ' + stt[1], stt[0]), el('span', null, BOARD.names[t.id] || t.title || t.id)); box.append(r); }); }
+  if (n.page) {
+    const link = (TREE_O?.links || []).find(l => l.path === n.page);
+    if (link) {
+      const approved = treeIsApproved(link);
+      const row = el('div', 'tree-report-row');
+      const open = el('a', 'tree-page');
+      open.target = '_blank'; open.rel = 'noopener';
+      open.href = link.reader_url?.startsWith('/report/') ? link.reader_url : /^https?:\/\//i.test(link.path) ? link.path : '/files/' + link.path.split('/').map(encodeURIComponent).join('/');
+      open.append(el('span', approved ? 'tree-page-approved' : 'tree-page-draft', approved ? '已验收' : '草稿'), document.createTextNode(treeCleanTitle(link.title || '主报告') + ' ↗'));
+      const btn = el('button', 'tree-approve-btn' + (approved ? ' is-approved' : ''), approved ? '✓ 已验收（退回草稿）' : '通过验收挂正式');
+      btn.type = 'button';
+      btn.onclick = async () => {
+        const next = !treeIsApproved(link); btn.disabled = true;
+        try {
+          const res = await fetch('/api/tree/approve', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({path: link.path, approved: next})});
+          if (!res.ok) throw new Error('save failed');
+          link.approved = next; link.draft = !next; renderTree(TREE_O, true); showDetail(n, byTitle, key);
+        } catch (_) { btn.disabled = false; }
+      };
+      box.append(el('h4', null, '主报告'));
+      row.append(open, btn); box.append(row);
+    }
+  }
   const rs = (n.results || []).filter(t => byTitle[t]);
   if (rs.length) { box.append(el('h4', null, '结果')); rs.forEach((t, i) => box.append(resultBlock(byTitle[t], key + '.r' + i))); }
   $('#drawer').classList.add('on'); $('#dbg').classList.add('on'); drawerFocus();
@@ -1175,7 +1271,11 @@ function showDetail(n, byTitle, key) {
 let TREE_O = null;
 let treeRenderStamp = '';
 let treeUnreadOnly = false;
+let treeReportFilter = 'all';
 let treeChainTitle = null;
+const treeStripIds = s => String(s || '').replace(/（\s*T\d{3}R?\s*）|\(\s*T\d{3}R?\s*\)|(?<![A-Za-z0-9])T\d{3}R?(?:[-_][A-Za-z0-9]+)?(?![A-Za-z0-9])/gi, '').replace(/\s{2,}/g, ' ').replace(/^[·:：、\s]+/, '').trim();
+const treeCleanTitle = s => treeStripIds(String(s || '').replace(/^主张[一二三]：|^普遍性：/, '')).replace(/[（(]\s*(?:20\d{2}[-/])?\d{1,2}[-/]\d{1,2}\s*[）)]\s*$/g, '').trim();
+const treeIsApproved = link => Boolean(link && link.approved === true && !link.draft);
 let treeReadVersions = {};
 try { treeReadVersions = JSON.parse(localStorage.getItem('result-tree-read-v1') || '{}') || {}; } catch (_) {}
 
@@ -1293,33 +1393,43 @@ function renderTree(o, force = false) {
   const byTitle = {}; (o.results || []).forEach(result => byTitle[result.title] = result);
   const isCollapsed = (key, depth) => collapsed.has(key) ? collapsed.get(key) : depth >= 2;
   const hasUnread = node => treeIsUnread(node) || (node.children || []).some(hasUnread);
-  const shortTitle = title => title.replace(/^主张[一二三]：|^普遍性：/, '');
+  const nodeLink = node => node.page ? (o.links || []).find(l => l.path === node.page) : null;
+  const matchesFilter = node => {
+    if (treeReportFilter === 'all') return true;
+    const lk = nodeLink(node);
+    const selfOk = lk ? (treeReportFilter === 'approved' ? treeIsApproved(lk) : !treeIsApproved(lk)) : false;
+    return selfOk || (node.children || []).some(matchesFilter);
+  };
+  const shortTitle = title => treeCleanTitle(title);
   const card = (node, depth, key) => {
     const status = ST[node.status] || ST.doing;
     const card = el('div', 'nd st-' + (node.status || 'doing') + (depth === 0 ? ' lv0' : ''));
     card.dataset.key = key; card.dataset.title = node.title; card.tabIndex = 0;
-    card.setAttribute('role', 'group'); card.setAttribute('aria-label', node.title);
+    card.setAttribute('role', 'group'); card.setAttribute('aria-label', shortTitle(node.title));
     const dot = el('span', 'tree-unread'); dot.title = '这项结果有新内容'; card.append(dot);
     const mark = el('button', 'tree-mark'); mark.type = 'button';
-    const paint = () => { const unread = treeIsUnread(node); mark.textContent = unread ? '标为已读' : '标为未读'; mark.setAttribute('aria-label', mark.textContent + '：' + node.title); };
+    const paint = () => { const unread = treeIsUnread(node); mark.textContent = unread ? '标为已读' : '标为未读'; mark.setAttribute('aria-label', mark.textContent + '：' + shortTitle(node.title)); };
     paint(); card.addEventListener('mouseenter', paint);
     mark.onclick = event => { event.stopPropagation(); if (treeIsUnread(node)) treeMarkRead(node); else treeMarkUnread(node); paint(); if (treeUnreadOnly) renderTree(TREE_O, true); };
     card.append(mark);
     const head = el('div', 'tree-node-head'); head.append(el('span', 'st', status[0]));
     if (node.page) {
-      const link = (o.links || []).find(link => link.path === node.page);
+      const link = nodeLink(node);
       if (link) {
-        const open = el('a', 'tree-page', '📄 结果页'); open.target = '_blank'; open.rel = 'noopener';
-        open.setAttribute('aria-label', '打开' + node.title + '的结果页');
+        const approved = treeIsApproved(link);
+        const open = el('a', 'tree-page'); open.target = '_blank'; open.rel = 'noopener';
+        open.append(el('span', approved ? 'tree-page-approved' : 'tree-page-draft', approved ? '已验收' : '草稿'), document.createTextNode(shortTitle(link.title || '结果页')));
+        open.setAttribute('aria-label', '打开' + shortTitle(node.title) + '的结果页');
         open.href = link.reader_url?.startsWith('/report/') ? link.reader_url : /^https?:\/\//i.test(link.path) ? link.path : '/files/' + link.path.split('/').map(encodeURIComponent).join('/');
         open.onclick = event => { event.stopPropagation(); treeMarkRead(node); if (treeUnreadOnly) renderTree(TREE_O, true); };
         head.append(open);
       }
     }
-    card.append(head, el('span', 'tree-node-title', node.title));
+    card.append(head, el('span', 'tree-node-title', shortTitle(node.title)));
     if (node.summary) {
-      const sentence = String(node.summary).match(/^[\s\S]*?[。！？!?](?:[”’])?|^[\s\S]+$/)?.[0] || node.summary;
-      const summary = el('span', 'tree-node-summary', sentence); summary.title = node.summary; card.append(summary);
+      const cleaned = treeStripIds(node.summary);
+      const sentence = cleaned.match(/^[\s\S]*?[。！？!?](?:[”’])?|^[\s\S]+$/)?.[0] || cleaned;
+      const summary = el('span', 'tree-node-summary', sentence); summary.title = cleaned; card.append(summary);
     }
     const relations = el('div', 'tree-relations');
     for (const [direction, label] of [['from', '← 起因：'], ['to', '引出 →：']]) {
@@ -1341,10 +1451,10 @@ function renderTree(o, force = false) {
     return card;
   };
   const branch = (node, depth, key) => {
-    if (treeUnreadOnly && !hasUnread(node)) return null;
+    if ((treeUnreadOnly && !hasUnread(node)) || !matchesFilter(node)) return null;
     const wrap = el(depth === 0 ? 'div' : 'li', depth === 0 ? 'root' : null); wrap.append(card(node, depth, key));
     const children = node.children || [];
-    if (children.length && (treeUnreadOnly || !(depth > 0 && isCollapsed(key, depth)))) {
+    if (children.length && (treeReportFilter !== 'all' || treeUnreadOnly || !(depth > 0 && isCollapsed(key, depth)))) {
       const list = el('ul', 'kids'); children.forEach((child, i) => { const item = branch(child, depth + 1, key + '.' + i); if (item) list.append(item); });
       if (list.childElementCount) wrap.append(list);
     }
@@ -1357,7 +1467,13 @@ function renderTree(o, force = false) {
   expand.onclick = () => setCollapsed(false); collapse.onclick = () => setCollapsed(true);
   const filter = el('label', 'tree-unread-filter'), input = el('input'); input.type = 'checkbox'; input.checked = treeUnreadOnly;
   input.onchange = () => { treeUnreadOnly = input.checked; renderTree(TREE_O, true); }; filter.append(input, '只看未读');
-  tools.append(legend, expand, collapse, filter); fragment.append(tools);
+  const pills = el('div', 'tree-filter-pills');
+  for (const [val, label] of [['all', '全部'], ['approved', '已验收'], ['draft', '草稿']]) {
+    const p = el('button', 'tree-filter-pill' + (treeReportFilter === val ? ' on' : ''), label); p.type = 'button';
+    p.onclick = () => { treeReportFilter = val; renderTree(TREE_O, true); };
+    pills.append(p);
+  }
+  tools.append(legend, expand, collapse, filter, pills); fragment.append(tools);
   (o.tree || []).forEach((node, i) => { const item = branch(node, 0, 'tree' + i); if (item) { const map = el('div', 'mm'); map.append(item); fragment.append(map); } });
   if (treeUnreadOnly && !treeNodes().some(row => treeIsUnread(row.node))) fragment.append(el('p', 'muted', '这些结果都看过了。'));
   box.replaceChildren(fragment); treeUpdateUnread(); treePaintChain();
@@ -1375,7 +1491,8 @@ function taskDetailRows(task, meta, overview) {
   const spec = descriptions[task.id] || [], rows = [];
   // Expanded task details contain goal, deliverable and one current update.
   const norm = x => String(x||'').replace(/[\s·:：,，。;；()（）]/g,'');
-  const add = (label,text) => { if (text) rows.push({label,text:String(text)}); };
+  const cleanId = s => typeof stripIds === 'function' ? stripIds(s) : String(s||'').replace(/\bT\d{2,4}\b[\s:：·\-—]*/g,'').replace(/\s{2,}/g,' ').trim();
+  const add = (label,text) => { if (text) rows.push({label,text:cleanId(text)}); };
   add('目标', meta.description || spec[0]); add('交付', meta.deliverable || spec[1]);
   const run = (overview.runs || []).find(r => r.task_id === task.id || r.id === task.id);
   const timing = norm(EtaView.task(task, run));
@@ -1391,7 +1508,7 @@ function taskEntries(o, tasks) {
   const meta = {};
   for (const group of o.task_groups || []) for (const task of group.tasks || []) meta[task.id] = {...task, group:group.group};
   return tasks.map(t => {
-    const g = meta[t.id] || {}, title = g.name || (t.title || '').replace(CODE, '').trim();
+    const g = meta[t.id] || {}, rawTitle = g.name || (t.title || '').replace(CODE, ''), title = (typeof stripIds === 'function' ? stripIds(rawTitle) : String(rawTitle).replace(/\bT\d{2,4}\b[\s:：·\-—]*/g,'').replace(/\s{2,}/g,' ')).trim();
     const category = taskCategory(title, g.group || '');
     const owner = g.who || t.owner || 'GPT';
     const state = taskState(t);
@@ -1405,6 +1522,8 @@ function taskEntries(o, tasks) {
   }).filter(t => !t.done).sort((a,b) => a.rank - b.rank);
 }
 function renderTasks(o, tasks) {
+  const hasWin = typeof window !== 'undefined' && typeof window.scrollTo === 'function';
+  const savedY = hasWin ? (window.scrollY || 0) : 0;
   const box = $('#task-body'); box.replaceChildren();
   LifecycleView.renderPatrols(box,o);
   const entries = taskEntries(o, tasks);
@@ -1458,6 +1577,7 @@ function renderTasks(o, tasks) {
     appendGroups(body, waiting); listBody.append(folded);
   }
   box.append(listFold);
+  if (hasWin && Math.abs((window.scrollY || 0) - savedY) > 4) window.scrollTo({top: savedY, behavior: 'instant'});
   if (!entries.length) box.append(el('div', 'muted', '这一轮任务已交齐。'));
 }
 
@@ -1634,11 +1754,90 @@ load().then(spy); setInterval(load, 20000); setInterval(() => { lastRev = ''; lo
 })();
 </script>
 <script id="theme-ui">
-(() => { const set = t => { document.documentElement.className = 'theme-' + t; localStorage.setItem('boardTheme', t);
+(() => {
+  const set = t => {
+    document.documentElement.classList.remove('theme-default', 'theme-pink', 'theme-ztmy');
+    document.documentElement.classList.add('theme-' + t);
+    localStorage.setItem('boardTheme', t);
     document.querySelectorAll('.theme-switch button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-    const logo = document.querySelector('nav .brand .logo'); if (logo) logo.textContent = t === 'ztmy' ? '' : '✿'; window.dispatchEvent(new Event('themechange')); };
+    const logo = document.querySelector('nav .brand .logo'); if (logo) logo.textContent = t === 'ztmy' ? '' : '✿';
+    window.dispatchEvent(new Event('themechange'));
+  };
   document.querySelectorAll('.theme-switch button').forEach(b => b.onclick = () => set(b.dataset.t));
-  set((localStorage.getItem('boardTheme') || 'default').replace('ztmy', 'pink')); })();
+  set((localStorage.getItem('boardTheme') || 'default').replace('ztmy', 'pink'));
+
+  const SKEY = 'board-settings-v1', NKEY = 'boardNight';
+  let settings = {showGpuCards: true, showGpuTimeline: true, gpuRunwayAlertHours: 24};
+  try {
+    const raw = JSON.parse(localStorage.getItem(SKEY) || '{}');
+    if (typeof raw.showGpuCards === 'boolean') settings.showGpuCards = raw.showGpuCards;
+    if (typeof raw.showGpuTimeline === 'boolean') settings.showGpuTimeline = raw.showGpuTimeline;
+    if (Number.isFinite(+raw.gpuRunwayAlertHours) && +raw.gpuRunwayAlertHours >= 1) settings.gpuRunwayAlertHours = Math.round(+raw.gpuRunwayAlertHours);
+  } catch (_) {}
+  const listeners = new Set();
+  const BoardSettings = {
+    get: () => ({...settings}),
+    set: patch => { settings = {...settings, ...patch}; try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (_) {} listeners.forEach(fn => { try { fn(settings); } catch (_) {} }); },
+    onChange: fn => listeners.add(fn)
+  };
+  window.BoardSettings = BoardSettings;
+
+  const SUN_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.93 4.93l1.63 1.63M17.44 17.44l1.63 1.63M2.5 12h2.3M19.2 12h2.3M4.93 19.07l1.63-1.63M17.44 6.56l1.63-1.63"/></svg>';
+  const MOON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6a8.5 8.5 0 1 0 10.6 10.6Z"/><path d="M17.5 4.5v2M16.5 5.5h2" stroke-width="1.6"/></svg>';
+  const GEAR_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+  const sw = document.querySelector('#nav .theme-switch');
+  if (sw) {
+    const tools = document.createElement('div'); tools.id = 'nav-tools';
+    const nightBtn = document.createElement('button'); nightBtn.type = 'button'; nightBtn.className = 'v2-night';
+    const applyNight = () => {
+      const on = localStorage.getItem(NKEY) === 'on';
+      document.documentElement.classList.toggle('night', on);
+      nightBtn.innerHTML = on ? MOON_SVG : SUN_SVG;
+      nightBtn.setAttribute('aria-pressed', String(on));
+      nightBtn.title = on ? '夜间模式：开' : '夜间模式：关';
+      nightBtn.setAttribute('aria-label', nightBtn.title);
+    };
+    nightBtn.onclick = () => { localStorage.setItem(NKEY, document.documentElement.classList.contains('night') ? 'off' : 'on'); applyNight(); window.dispatchEvent(new Event('themechange')); };
+    const setBtn = document.createElement('button'); setBtn.id = 'settings-toggle'; setBtn.type = 'button';
+    setBtn.setAttribute('aria-expanded', 'false'); setBtn.setAttribute('aria-controls', 'settings-panel');
+    setBtn.innerHTML = GEAR_SVG + '<span>设置</span>';
+    tools.append(nightBtn, setBtn); sw.after(tools); applyNight();
+
+    const en = () => document.documentElement.lang.startsWith('en');
+    const tr = (zh, english) => en() ? english : zh;
+    const panel = document.createElement('aside'); panel.id = 'settings-panel'; panel.className = 'settings-panel'; panel.hidden = true;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', tr('看板设置', 'Board settings'));
+    const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const head = mk('div', 'settings-head'); head.append(mk('strong', null, tr('看板设置', 'Board settings')));
+    const closeBtn = mk('button', 'settings-close', '×'); closeBtn.type = 'button'; head.append(closeBtn);
+    const makeRow = (title, desc, key) => {
+      const row = mk('div', 'settings-row'), info = mk('div', 'settings-row-info');
+      info.append(mk('b', null, title), mk('span', null, desc));
+      const label = mk('label', 'settings-switch'), inp = document.createElement('input'); inp.type = 'checkbox';
+      inp.checked = Boolean(settings[key]); inp.onchange = () => BoardSettings.set({[key]: inp.checked});
+      label.append(inp, document.createElement('i')); row.append(info, label); return {row, inp};
+    };
+    const rCards = makeRow(tr('显示「我们的卡在跑什么」', 'Show active GPU cards'), tr('实验用卡时开启，非用卡研究可关闭', 'Enabled by default; turn off for non-GPU workflows'), 'showGpuCards');
+    const rTl = makeRow(tr('显示「用卡时间表」', 'Show resource timeline'), tr('仅展示用卡实验与自动补票余量', 'Compute jobs and queue replenishment trigger'), 'showGpuTimeline');
+    const thWrap = mk('div', 'settings-threshold'), thInfo = mk('div', 'settings-row-info');
+    thInfo.append(mk('b', null, tr('自动补票触发阈值（小时）', 'Auto-replenish threshold (hours)')), mk('span', null, tr('低于阈值触发智能体推导、编写并验证待审实验，经人批准后排票', 'Signals agents to derive, code and verify candidate jobs for human approval')));
+    const presets = mk('div', 'settings-presets');
+    const num = document.createElement('input'); num.type = 'number'; num.min = '1'; num.max = '336'; num.step = '1';
+    const pBtns = [12, 24, 48, 72].map(h => { const b = mk('button', null, h + 'h'); b.type = 'button'; b.dataset.h = String(h); b.onclick = () => BoardSettings.set({gpuRunwayAlertHours: h}); return b; });
+    num.onchange = () => BoardSettings.set({gpuRunwayAlertHours: Math.max(1, Math.min(336, Math.round(+num.value || 24)))});
+    presets.append(...pBtns, num); thWrap.append(thInfo, presets);
+    const foot = mk('div', 'settings-foot', tr('支持灵活扩展多智能体身份：Claude · Gemini · GPT', 'Extensible multi-agent roles: Claude · Gemini · GPT'));
+    panel.append(head, rCards.row, rTl.row, thWrap, foot);
+    document.body.append(panel);
+    const sync = s => { rCards.inp.checked = s.showGpuCards; rTl.inp.checked = s.showGpuTimeline; num.value = String(s.gpuRunwayAlertHours); pBtns.forEach(b => b.classList.toggle('on', +b.dataset.h === s.gpuRunwayAlertHours)); };
+    sync(settings); BoardSettings.onChange(sync);
+    const setOpen = open => { panel.hidden = !open; setBtn.setAttribute('aria-expanded', String(open)); };
+    setBtn.onclick = () => setOpen(panel.hidden); closeBtn.onclick = () => setOpen(false);
+    document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !e.target.closest?.('#settings-toggle') && !e.target.closest?.('.resource-runway')) setOpen(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) setOpen(false); });
+    window.openBoardSettings = () => setOpen(true);
+  }
+})();
 </script>
 <script src="/eta-view.js"></script>
 <script src="/mood.js"></script>

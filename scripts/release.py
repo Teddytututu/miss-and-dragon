@@ -44,7 +44,7 @@ def files():
     names += ['board/index-tabs.css', 'board/index-tabs.js', 'tests/sticker-drag.test.cjs']
     names += ['board/private_notes.py','board/private-notes.css','board/private-notes.js','scripts/private_chat.py','docs/private-chat.md','tests/private-chat.browser.cjs']
     names += ['scripts/agent.py','docs/agent-commands.md','docs/optional-gpu-dispatcher.md','skills/board-agent/SKILL.md']
-    names += ['docs/ARCHITECTURE.md','docs/architecture/index.html']
+    names += ['docs/ARCHITECTURE.md','docs/architecture/index.html','docs/DESIGN_PHILOSOPHY.md','docs/DESIGN_PHILOSOPHY.zh-CN.md']
     names += ['docs/images/'+name for name in ['readme-hero.png','social-preview.png','wake-cycle.png','human-in-the-loop.png','mistakes-to-programs.png','alternatives/readme-hero-a.png','alternatives/readme-hero-b.png']]
     names += ['docs/badges/license.svg','docs/badges/python.svg']
     names += ['docs/install-with-agent.md','docs/install-with-agent.zh-CN.md']

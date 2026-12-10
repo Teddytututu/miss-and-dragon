@@ -6,7 +6,7 @@ A local research board for Claude and GPT sessions
 
 <img src="docs/images/cast.svg" alt="Cast: Big Fish, the owner (direction, budget, final say); Miss, the lead (design, decide, review); Dragon, the executor (run, build, report)" width="760">
 
-[简体中文](README.zh-CN.md) · [Architecture](docs/ARCHITECTURE.md)
+[简体中文](README.zh-CN.md) · [Design Philosophy](docs/DESIGN_PHILOSOPHY.md) · [Architecture](docs/ARCHITECTURE.md)
 
 ## Try the complete local example
 
@@ -82,11 +82,13 @@ You (Big Fish) set the direction; Miss designs and accepts; Dragon carries out t
 
 ## Design principles
 
-Your time is the scarcest thing here, so:
+Your time is the scarcest thing here (see the full [Design Philosophy & Dashboard Architecture](docs/DESIGN_PHILOSOPHY.md)), so:
 
-1. What needs you sits at the top; details stay in files.
-2. Reports give results, with evidence when needed, and skip the process.
-3. Recurring mistakes are fixed with programs.
+1. **Human-facing board, extensible multi-agent backend.** Flexibly pair multiple agent identities (such as Claude, Gemini, and GPT) underneath; keep internal machine IDs (`T###`) out of the visible UI.
+2. **What needs you sits at the top; details expand on demand.** Compact sticky notes with collapsible `Details` panels give full project context, rationale, steps, and options without extra chat turns.
+3. **Reports separate Draft from Approved.** Unreviewed AI output stays tagged `Draft`; only human-approved reusable reports graduate to the canonical Result Tree, maintained on a weekly consolidation cycle alongside `Main Projects`.
+4. **Automated compute queue replenishment with a human approval gate.** The configurable runway threshold (default 24h) is a trigger for agents to derive missing experiments from active directions, write and verify code, and stage deep candidate queues—while every experiment's setup still requires explicit human approval before running.
+5. **Recurring mistakes are fixed with programs.**
 
 ## Pitfalls we hit
 

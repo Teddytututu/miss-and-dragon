@@ -240,6 +240,23 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 if route=='/api/tree/read':
                     from . import tree_reads
                     return self.respond(200,tree_reads.choose(root,'owner',p))
+                if route=='/api/tree/approve':
+                    if not isinstance(p,dict) or not isinstance(p.get('path'),str) or not p['path'].strip() or not isinstance(p.get('approved'),bool):
+                        return self.respond(400,dict(error='Provide report path and boolean approved flag'))
+                    target_path=p['path'].strip()
+                    approved=p['approved']
+                    with storage.locked(root):
+                        overview=storage.read(root/'overview.json',{})
+                        matched=False
+                        for link in overview.get('links') or []:
+                            if isinstance(link,dict) and link.get('path')==target_path:
+                                link['approved']=approved
+                                link['draft']=not approved
+                                matched=True
+                        if not matched:
+                            return self.respond(404,dict(error='Report link not found'))
+                        storage.write(root/'overview.json',overview)
+                    return self.respond(200,dict(ok=True,path=target_path,approved=approved))
                 if route=='/api/decision':
                     from . import decisions
                     return self.respond(200,decisions.choose(root,'owner',p))

@@ -68,6 +68,11 @@
         return {category, group, head: make('summary', 'factive-head'), records: []};
       })();
       const {group, head} = state;
+      const hue = Math.round((338 + index * 137.508) % 360);
+      group.style.setProperty('--topic-bg', `hsl(${hue} 48% 98%)`);
+      group.style.setProperty('--topic-border', `hsl(${hue} 46% 84%)`);
+      group.style.setProperty('--topic-ink', `hsl(${hue} 38% 33%)`);
+      group.style.setProperty('--topic-pill-bg', `hsl(${hue} 52% 94%)`);
       head.classList.add('findex-tab');
       head.dataset.indexKind = category;
       group.dataset.indexKind = category;

@@ -5,13 +5,13 @@
   document.addEventListener('click', event => {
     const summary = event.target.closest?.('summary');
     const box = summary?.parentElement;
-    if (!box || box.tagName !== 'DETAILS' || box.open || summary.closest('#msgs, dialog')) return;
+    if (!box || box.tagName !== 'DETAILS' || box.open || summary.closest('#msgs, dialog') || box.classList.contains('task-list')) return;
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const closed = box.getBoundingClientRect().height;
     setTimeout(() => {
       if (!box.open || !box.isConnected) return;
       const open = box.getBoundingClientRect().height;
-      if (open - closed < 4) return;
+      if (open - closed < 4 || open - closed > 420) return;
       box.animate([{height: closed + 'px', overflow: 'clip'}, {height: open + 'px', overflow: 'clip'}],
         {duration: Math.min(420, 180 + (open - closed) * 0.25), easing: 'cubic-bezier(.22,1,.36,1)'});
       [...box.children].filter(c => c !== summary).forEach(c => c.animate([{opacity: 0, translate: '0 -6px'}, {opacity: 1, translate: '0 0'}],
