@@ -28,10 +28,10 @@ For experimental research on shared GPUs or rented cloud compute (such as AutoDL
   - Read only projects tagged `"auto_gpu": true` and result-tree conclusions marked `approved`; cross-check `tree_archive` so rejected dead ends are never revived to pad runtime.
   - Require a passing minimal dry-run smoke test (dependencies, paths, output permissions, single-step memory check) before placing a candidate ticket on the board.
 - **Throughput control & stop-loss:**
-  - *Dual watermarks:* track **approved pending GPU hours** (prevents starvation) alongside a **pending-review WIP cap of 3–5 tickets** (prevents review fatigue and stale speculative code).
-  - *Parallel vs. sequential horizon:* stock **24–72h** for parallel deterministic runs (baselines, multi-seed fills, cross-dataset evaluations, fixed ablations); prepare at most **one conditional branch layer (`if-pass / if-fail`)** for sequential exploratory ideas.
-  - *Explicit stop-loss permission:* when no high-information-gain experiment is ready, agents must be allowed to recommend leaving compute idle or shutting down rented GPUs instead of fabricating tiny hyperparameter tweaks to silence the trigger.
-  - *Tiered approval gates:* **L1 pre-approved templates** (extra seeds, standard benchmarks, remaining slots of an approved ablation table within a fixed budget cap), **L2 new methods / data / reward edits** (per-ticket one-page diff card covering hypothesis, falsification criterion, key changes, estimated GPU hours, and smoke-test summary — reviewable in 1–2 minutes), and **L3 high-cost / scaled-up cloud runs** (secondary confirmation locking time and spend caps).
+  - *Dual-counter trigger:* wake the replenishment agent only when **approved pending GPU hours < threshold** *and* **pending-review sticky notes < 4** (prevents both phantom-runway starvation and duplicate-note spam while the human is away).
+  - *Parallel freedom vs. sequential depth cap:* human-directed tasks and orthogonal parallel sweeps remain uncapped; agent-extrapolated sequential exploration drafts are capped at **1 layer** ahead (`if-pass / if-fail`).
+  - *Valid stop-loss exit:* when no high-information-gain experiment is ready, submitting an explicit "wait for in-flight result / leave GPU idle or shut down" note counts as a valid completion instead of fabricating tiny hyperparameter tweaks.
+  - *100% human approval via grouped batch cards (no auto-run bypass):* every job still passes human eyes (preventing silent wrong-checkpoint or wrong-split mistakes even on seeds and standard evals). Bundle same-template multi-seed or multi-arm variants into **one multi-checkbox sticky note** sharing a single compact diff card (hypothesis, falsification criterion, key changes, GPU hours, smoke-test summary) for fast batch sign-off.
 
 ---
 
