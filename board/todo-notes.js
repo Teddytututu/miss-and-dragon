@@ -70,6 +70,139 @@
     const first = raw.split(/[；;。]/)[0].trim();
     return Array.from(first).length > 56 ? Array.from(first).slice(0, 54).join('') + '…' : first;
   }
+  function stripBatchTicketCode(text) {
+    return String(text || '').replace(/\[?#?\bT\d+\b\]?\s*[·:：|-]?\s*/gi, '').trim();
+  }
+  async function submitBatchAction(body) {
+    const res = await fetch(body.endpoint, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '提交失败');
+    detailOpen.delete(body._dom_note_id || body.note_id);
+    config.refresh?.();
+    return data;
+  }
+  function renderBatchSection(panel, row, onSubmit) {
+    if (!panel || !row) return null;
+    const kind = row.note_kind;
+    if (kind !== 'replenish_batch' && kind !== 'dream_tidy' && kind !== 'stop_loss') return null;
+    const noteKey = String(row.id || row.note_id || '');
+    const wrap = make('section', 'note-batch-box');
+    const isDone = Boolean(row.done || row.status === 'done');
+    const errNode = make('div', 'note-batch-err');
+    errNode.hidden = true;
+    const showErr = err => { errNode.textContent = err?.message || '提交失败'; errNode.hidden = false; };
+
+    if (kind === 'stop_loss') {
+      const cdText = row.cooldown_until ? '冷却保护至 ' + String(row.cooldown_until).replace('T', ' ').slice(0, 16) : '冷却保护生效中';
+      wrap.append(make('div', 'note-cooldown-pill', cdText));
+      const btn = make('button', 'note-batch-btn', '知悉并保持冷却');
+      btn.type = 'button'; btn.disabled = isDone;
+      btn.addEventListener('click', async e => {
+        e.stopPropagation(); errNode.hidden = true; btn.disabled = true;
+        try { await onSubmit({endpoint: '/api/todo/batch-decide', note_id: noteKey, _dom_note_id: row.note_id, note_kind: 'stop_loss', cooldown_until: row.cooldown_until || null}); }
+        catch (err) { btn.disabled = false; showErr(err); }
+      });
+      wrap.append(errNode, btn); panel.append(wrap); return wrap;
+    }
+
+    if (kind === 'replenish_batch' && row.diff_card) {
+      const dc = row.diff_card, card = make('div', 'note-diff-card');
+      const pairs = [['假设', dc.hypothesis], ['证伪', dc.falsification], ['改动', dc.changes], ['预检', [dc.total_gpu_hours ? dc.total_gpu_hours + 'h' : '', dc.dry_run_summary].filter(Boolean).join(' · ')]];
+      for (const [k, v] of pairs) {
+        if (!v) continue;
+        const line = make('div', 'note-diff-row');
+        line.append(make('span', 'note-diff-key', k), make('span', 'note-diff-val', String(v)));
+        card.append(line);
+      }
+      wrap.append(card);
+    }
+
+    const items = Array.isArray(row.items) ? row.items : [];
+    const state = items.map((it, idx) => ({
+      id: String(it.item_id || it.id || idx),
+      label: stripBatchTicketCode(it.label || it.title || ''),
+      checked: it.checked !== false,
+      reason: String(it.reject_reason || ''),
+      checkbox: null,
+      reasonInput: null,
+    }));
+    const head = make('div', 'note-batch-head'), countLabel = make('span', 'note-batch-count'), toggleBtn = make('button', 'note-batch-toggle');
+    toggleBtn.type = 'button'; toggleBtn.disabled = isDone || state.length === 0;
+    head.append(countLabel, toggleBtn); wrap.append(head);
+
+    const list = make('div', 'note-batch-list');
+    for (const entry of state) {
+      const itemWrap = make('div', 'note-batch-item'), labelNode = make('label', 'note-batch-label'), cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = entry.checked; cb.disabled = isDone; entry.checkbox = cb;
+      labelNode.append(cb, make('span', 'note-batch-text', entry.label)); itemWrap.append(labelNode);
+      if (kind === 'replenish_batch') {
+        const rInput = make('input', 'note-item-reason');
+        rInput.type = 'text'; rInput.placeholder = '该项单独拒绝理由（可选，留空用下方公共理由）';
+        rInput.value = entry.reason; rInput.disabled = isDone; entry.reasonInput = rInput;
+        rInput.addEventListener('input', () => { entry.reason = rInput.value; });
+        itemWrap.append(rInput);
+      }
+      cb.addEventListener('change', () => { entry.checked = cb.checked; syncUI(); });
+      list.append(itemWrap);
+    }
+    wrap.append(list);
+
+    const rejectBox = make('div', 'note-batch-reject'), defaultInput = make('input', 'note-batch-input');
+    defaultInput.type = 'text'; defaultInput.placeholder = '未勾选项公共拒绝理由（存在未勾选项时必填，防重复提议）';
+    defaultInput.disabled = isDone; rejectBox.append(defaultInput);
+    if (kind === 'replenish_batch') wrap.append(rejectBox);
+
+    const submitBtn = make('button', 'note-batch-btn');
+    submitBtn.type = 'button'; submitBtn.disabled = isDone;
+    wrap.append(errNode, submitBtn);
+
+    function syncUI() {
+      const checkedCount = state.filter(s => s.checked).length;
+      const allChecked = state.length > 0 && checkedCount === state.length;
+      countLabel.textContent = '已选 ' + checkedCount + ' / ' + state.length;
+      toggleBtn.textContent = allChecked ? '全不选' : '全选';
+      for (const s of state) if (s.reasonInput) s.reasonInput.hidden = s.checked;
+      rejectBox.hidden = kind !== 'replenish_batch' || allChecked;
+      if (allChecked) errNode.hidden = true;
+      submitBtn.textContent = kind === 'replenish_batch' ? '确认放行所选（' + checkedCount + '/' + state.length + '）' : '归档所选';
+    }
+    toggleBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const nextVal = !state.every(s => s.checked);
+      for (const s of state) { s.checked = nextVal; if (s.checkbox) s.checkbox.checked = nextVal; }
+      syncUI();
+    });
+    submitBtn.addEventListener('click', async e => {
+      e.stopPropagation(); errNode.hidden = true;
+      const approvedIds = state.filter(s => s.checked).map(s => s.id);
+      if (kind === 'dream_tidy') {
+        submitBtn.disabled = true;
+        try { await onSubmit({endpoint: '/api/todo/tidy-archive', note_id: noteKey, _dom_note_id: row.note_id, note_kind: 'dream_tidy', item_ids: approvedIds}); }
+        catch (err) { submitBtn.disabled = false; showErr(err); }
+        return;
+      }
+      const commonReason = defaultInput.value.trim(), rejectReasons = {};
+      for (const s of state) {
+        if (s.checked) continue;
+        const reason = s.reason.trim() || commonReason;
+        if (!reason) {
+          errNode.textContent = '存在未勾选的候选实验，请填写公共或逐项拒绝理由。';
+          errNode.hidden = false;
+          (commonReason ? s.reasonInput : defaultInput)?.focus();
+          return;
+        }
+        rejectReasons[s.id] = reason;
+      }
+      submitBtn.disabled = true;
+      try { await onSubmit({endpoint: '/api/todo/batch-decide', note_id: noteKey, _dom_note_id: row.note_id, note_kind: 'replenish_batch', approved_item_ids: approvedIds, reject_reasons: rejectReasons, default_reject_reason: commonReason}); }
+      catch (err) { submitBtn.disabled = false; showErr(err); }
+    });
+    syncUI(); panel.append(wrap); return wrap;
+  }
   function renderDetailPanel(node, row) {
     let panel = node.querySelector('.note-detail-panel');
     const isOpen = detailOpen.has(row.note_id);
@@ -113,6 +246,7 @@
     addField(tr('参考做法','Suggested steps'), row.how);
     addField(tr('决策参考','Decision notes'), row.decision || row.options);
     if (!panel.childElementCount) panel.append(make('div', 'muted small', tr('暂无更多补充细节。','No extra details recorded.')));
+    renderBatchSection(panel, row, submitBatchAction);
     const refFoot = make('div', 'note-detail-foot');
     const refId = row.task ? '#' + row.task : (row.note_id ? '#note:' + String(row.note_id).slice(0, 8) : '');
     const refText = row.copy_ref || ('[' + (refId ? refId + ' | ' : '') + shortTitle(row) + ']');
@@ -254,5 +388,5 @@
     if(!todo.length)box.append(make('div','muted',tr('现在没有要你做的事。','Nothing waiting for you right now.')));
     if(focus?.isConnected)focus.focus({preventScroll:true});
   }
-  window.TodoNotes={render,attachToday,tear};
+  window.TodoNotes={render,attachToday,tear,renderBatchSection};
 })();

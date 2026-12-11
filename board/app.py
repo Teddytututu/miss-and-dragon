@@ -263,6 +263,13 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 if route=='/api/avatar/select':
                     from .plugins import asset_choices
                     return self.respond(200,asset_choices.select(root/'attachments/avatar-catalog',root/'attachments/avatar-choices',p.get('member','owner'),p['id'],p['crop']))
+                if route in {'/api/todo/batch-decide','/api/todo/tidy-archive'}:
+                    from . import batch_actions
+                    with storage.locked(root):
+                        overview=storage.read(root/'overview.json',{})
+                        code,resp=(batch_actions.handle_todo_batch_decide if route=='/api/todo/batch-decide' else batch_actions.handle_todo_tidy_archive)(overview,p)
+                        if code==200:storage.write(root/'overview.json',overview)
+                    return self.respond(code,resp)
                 if route=='/api/todo/action':
                     from . import todo_notes
                     return self.respond(200,todo_notes.choose(root,'owner',p))
