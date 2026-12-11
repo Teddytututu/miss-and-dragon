@@ -115,7 +115,7 @@
     if (!panel.childElementCount) panel.append(make('div', 'muted small', tr('暂无更多补充细节。','No extra details recorded.')));
     const refFoot = make('div', 'note-detail-foot');
     const refId = row.task ? '#' + row.task : (row.note_id ? '#note:' + String(row.note_id).slice(0, 8) : '');
-    const refText = '[' + (refId ? refId + ' | ' : '') + shortTitle(row) + ']';
+    const refText = row.copy_ref || ('[' + (refId ? refId + ' | ' : '') + shortTitle(row) + ']');
     const labelIdle = tr('⧉ 引用', '⧉ Copy ref'), labelDone = tr('✓ 已复制', '✓ Copied');
     const refBtn = make('button', 'ref-copy-btn', labelIdle);
     refBtn.type = 'button';
