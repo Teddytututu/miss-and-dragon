@@ -87,6 +87,7 @@ def files():
     names += [p.relative_to(ROOT).as_posix() for p in (ROOT/'tests').glob('*.cjs')]
     names += ['board/paired_report.py', 'scripts/research_report.py']
     names += ['board/replenish_gate.py', 'board/dream_tidy.py', 'board/idle_anomaly.py', 'board/batch_actions.py', 'board/inbox_cursor.py']
+    names += ['board/idle_ring.py', 'scripts/run_dream_tidy.py', 'scripts/run_patrol_hooks.py']
     # Include the documented portfolio entry points and translated guides.
     names += ['scripts/portfolio_demo.py', 'docs/portfolio-demo.md', 'docs/portfolio-demo.zh-CN.md', 'docs/portfolio-candidate.md', 'docs/case-shared-reading.md', 'docs/case-task-claims.md', 'docs/voice.md', 'skills/research-report-writing/README.zh-CN.md', 'templates/report-kit/README.zh-CN.md']
     # Original SVGs carry the project's MIT license; local fan art stays local.
