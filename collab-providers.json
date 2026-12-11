@@ -1,0 +1,17 @@
+{
+  "enabled": false,
+  "max_daily_runs": 6,
+  "max_vram_gb": 24.0,
+  "builder": {
+    "kind": "claude",
+    "exe": "claude",
+    "permission_mode": "bypassPermissions",
+    "timeout_seconds": 600
+  },
+  "skeptic": {
+    "kind": "codex",
+    "exe": "codex",
+    "sandbox": "read-only",
+    "timeout_seconds": 300
+  }
+}

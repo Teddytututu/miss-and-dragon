@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
-from typing import AbstractSet, Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import AbstractSet, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 
 def parse_iso_utc(raw: str) -> datetime:
@@ -25,6 +25,39 @@ def _keyword_in_corpus(keyword: str, corpus: str) -> bool:
     if re.fullmatch(r"[a-z0-9_.-]+", keyword):
         return re.search(rf"(?<![a-z0-9_]){re.escape(keyword)}(?![a-z0-9_])", corpus) is not None
     return keyword in corpus
+
+
+def flatten_tree_archive(tree_archive: Sequence[Mapping[str, Any]]) -> Tuple[Set[str], Set[str]]:
+    """Recursively flatten archived tree nodes into (archived_ids, archived_keywords)."""
+    archived_ids: Set[str] = set()
+    archived_kws: Set[str] = set()
+
+    def _walk(nodes: Sequence[Any]) -> None:
+        for node in nodes or ():
+            if not isinstance(node, Mapping):
+                continue
+            for key in ("id", "path", "page"):
+                val = node.get(key)
+                if val and str(val).strip():
+                    archived_ids.add(str(val).strip())
+            for list_key in ("tasks", "reports"):
+                for item in node.get(list_key) or ():
+                    if isinstance(item, Mapping):
+                        val = item.get("id") or item.get("path")
+                    else:
+                        val = item
+                    if val and str(val).strip():
+                        archived_ids.add(str(val).strip())
+            for kw in (*(node.get("keywords") or ()), node.get("route_key", "")):
+                cleaned = str(kw or "").strip().lower()
+                if len(cleaned) >= 2:
+                    archived_kws.add(cleaned)
+            children = node.get("children")
+            if isinstance(children, list):
+                _walk(children)
+
+    _walk(tree_archive)
+    return archived_ids, archived_kws
 
 
 @dataclass(frozen=True)
@@ -56,16 +89,18 @@ def should_trigger(
     threshold_hours: float = 24.0,
     max_pending_notes: int = 4,
     cooldown_until: Optional[str] = None,
+    extra_approved_hours: float = 0.0,
 ) -> TriggerVerdict:
     """Dual-counter + stop-loss cooldown trigger (counts approved pending GPU hours only)."""
     now_utc = _norm_dt(now)
-    approved_hours = sum(
+    ticket_hours = sum(
         float(t.get("gpu_hours", 0.0))
         for t in tickets
         if t.get("approved") is True
         and t.get("status") == "pending"
         and float(t.get("gpu_hours", 0.0)) > 0.0
     )
+    approved_hours = ticket_hours + max(0.0, float(extra_approved_hours or 0.0))
     review_notes = sum(
         1
         for n in todo_notes
@@ -116,7 +151,7 @@ def validate_candidate(
     existing_tickets: Sequence[Mapping[str, Any]],
     max_vram_gb: float = 24.0,
 ) -> ValidationResult:
-    """Check auto_gpu scope, approved links, archive collisions, depth <= 1, and dry-run proof."""
+    """Check auto_gpu scope, approved links, nested archive collisions, depth <= 1, and dry-run proof."""
     errors: List[str] = []
     proj_id = candidate.get("project_id")
     proj_title = candidate.get("project")
@@ -142,13 +177,7 @@ def validate_candidate(
         if not lnk or lnk.get("approved") is not True or lnk.get("draft") is True:
             errors.append(f"unapproved_link:{lid}")
 
-    archived_ids = {str(a.get("id") or a.get("path")) for a in tree_archive if a.get("id") or a.get("path")}
-    archived_kws = {
-        str(kw).strip().lower()
-        for a in tree_archive
-        for kw in (*a.get("keywords", []), a.get("route_key", ""))
-        if len(str(kw).strip()) >= 2
-    }
+    archived_ids, archived_kws = flatten_tree_archive(tree_archive)
     items = list(candidate.get("items") or [])
     cand_ids = {str(candidate.get("id", "")), *cited_ids, *(str(i.get("item_id", "")) for i in items)}
     if (cand_ids - {""}) & archived_ids:
