@@ -45,9 +45,16 @@ def _atomic_write_json(path: Path, payload: Any) -> None:
 
 
 def _normalize_msg(msg: Dict[str, Any]) -> Dict[str, Any]:
-    if "author" not in msg and msg.get("who"):
-        return {**msg, "author": msg["who"]}
-    return msg
+    out = dict(msg)
+    if "author" not in out and out.get("who"):
+        out["author"] = out["who"]
+    if "text" not in out and "content" not in out and out.get("body") is not None:
+        out["text"] = out["body"]
+    if "parent_ref" not in out and out.get("parent_id"):
+        out["parent_ref"] = out["parent_id"]
+    if str(out.get("author") or "").strip().lower() == "guest" and "is_owner" not in out:
+        out["is_owner"] = False
+    return out
 
 
 def _load_messages(path: Path) -> List[Dict[str, Any]]:

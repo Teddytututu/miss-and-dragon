@@ -78,7 +78,7 @@ class PatrolWiringV064Tests(unittest.TestCase):
                 "tickets": [{"id": "T1", "approved": True, "status": "pending", "gpu_hours": 6.0}],
                 "todo": [],
             }), encoding="utf-8")
-            m1 = json.dumps({"seq": 1, "id": "m1", "who": "owner", "text": "#exp run kv-cache int4 ablation --seed 42"})
+            m1 = json.dumps({"seq": 1, "id": "m1", "who": "owner", "body": "#exp run kv-cache int4 ablation --seed 42", "parent_id": "n0"}) + "\n" + json.dumps({"seq": 2, "id": "m2", "author": "guest", "body": "#exp ignored guest"})
             msg_f.write_text(m1 + "\n", encoding="utf-8")
 
             r1 = run_patrol_once(ov, cur, out, msg_f, now=T0)
