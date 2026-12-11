@@ -1,10 +1,8 @@
 MIT License
 
-Scope: project code and original SVG illustrations. Fan-art PNG images are
-excluded from this code license; their rights remain with the original character
-owners and artists. See assets/README.md for personal noncommercial usage and
-the rights-holder removal policy. Public emotes downloaded into runtime data
-retain their respective rights holders' terms.
+Scope: project code, original SVG illustrations, and bundled original character
+PNG avatars and mood artwork (see assets/README.md). Public emotes downloaded
+into local runtime data retain their respective rights holders' terms.
 
 Copyright (c) 2026 Research Collab Board contributors
 

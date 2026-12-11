@@ -125,4 +125,4 @@ data/        Local project records created at first run
 
 ## License and acknowledgements
 
-Code and original SVGs use [MIT](LICENSE). Xiaolai uses the SIL Open Font License; its notice is bundled with the font. Character PNG rights remain with their owners and artists under the [artwork policy](assets/README.md). [Third-party notices](docs/third-party-notices.md) records the bundled materials.
+Code, original SVGs, and bundled original character PNG artwork use [MIT](LICENSE) (see [artwork notes](assets/README.md)). Xiaolai uses the SIL Open Font License; its notice is bundled with the font. [Third-party notices](docs/third-party-notices.md) records the bundled materials.

@@ -125,4 +125,4 @@ data/        首次启动创建的本地项目记录
 
 ## 许可与致谢
 
-代码和原创 SVG 采用 [MIT](LICENSE)。小赖字体采用 SIL Open Font License，字体随附许可原文。角色 PNG 的权利归原作者和角色权利人，使用范围见[图像说明](assets/README.md)。[第三方声明](docs/third-party-notices.md)记录随附材料。
+代码、原创 SVG 与随包原创角色 PNG 图像均采用 [MIT](LICENSE)（详见[图像说明](assets/README.md)）。小赖字体采用 SIL Open Font License，字体随附许可原文。[第三方声明](docs/third-party-notices.md)记录随附材料。
