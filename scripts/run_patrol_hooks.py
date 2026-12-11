@@ -111,15 +111,20 @@ def run_patrol_once(
         if st.st_mtime != cursor.get("last_mtime") or st.st_size != cursor.get("last_size"):
             saved = False
 
+            all_msgs = _load_messages(Path(messages_path))
+            prev_count = cursor.get("last_line_count")
+            has_seq_any = any(isinstance(m.get("seq"), int) and not isinstance(m.get("seq"), bool) for m in all_msgs[-5:])
+            slice_msgs = all_msgs[prev_count:] if (not has_seq_any and isinstance(prev_count, int) and 0 <= prev_count <= len(all_msgs)) else all_msgs
+
             def _persist(next_cur: Dict[str, Any]) -> None:
                 nonlocal saved
-                next_cur["last_mtime"], next_cur["last_size"] = st.st_mtime, st.st_size
+                next_cur["last_mtime"], next_cur["last_size"], next_cur["last_line_count"] = st.st_mtime, st.st_size, len(all_msgs)
                 _atomic_write_json(Path(cursor_path), next_cur)
                 saved = True
 
-            claimed, cursor = claim_owner_replies(_load_messages(Path(messages_path)), cursor, persist_cursor=_persist)
+            claimed, cursor = claim_owner_replies(slice_msgs, cursor, persist_cursor=_persist)
             if not saved:
-                cursor["last_mtime"], cursor["last_size"] = st.st_mtime, st.st_size
+                cursor["last_mtime"], cursor["last_size"], cursor["last_line_count"] = st.st_mtime, st.st_size, len(all_msgs)
                 _atomic_write_json(Path(cursor_path), cursor)
 
             all_notes = [n for n in (*overview.get("todo", []), *overview.get("todo_done", [])) if isinstance(n, Mapping)]
