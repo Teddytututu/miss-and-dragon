@@ -966,7 +966,9 @@ html.theme-default .settings-presets button.on{background:color-mix(in srgb,var(
 html.theme-pink .proj-card{border-style:dashed;border-color:#efc4d4}
 .proj-num{width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;flex:none;background:color-mix(in srgb,var(--accent,#d6407c) 14%,var(--card,#fff));color:var(--accent,#b4306a)}
 html.theme-default .proj-num{background:color-mix(in srgb,var(--blue) 13%,var(--card,#fff));color:var(--blue)}
-.proj-name{font-size:14px;font-weight:600;color:var(--ink);line-height:1.45}
+.proj-name{font-size:14px;font-weight:600;color:var(--ink);line-height:1.45;flex:1}
+.proj-gpu-tag{font-size:10px;font-weight:600;letter-spacing:.04em;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);opacity:.78;white-space:nowrap}
+.drawer-ref-bar{display:flex;align-items:center;justify-content:flex-end;margin:-2px 0 8px}
 .tree-filter-pills{display:inline-flex;align-items:center;gap:4px}
 .tree-filter-pill{font:600 12px/1 var(--body-font);padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);cursor:pointer}
 .tree-filter-pill.on{background:color-mix(in srgb,var(--accent,#d6407c) 13%,var(--card,#fff));border-color:var(--accent,#d6407c);color:var(--accent,#b4306a)}
@@ -1153,7 +1155,13 @@ function renderProgress(o) {
   const items = o.progress_lines || [];
   items.forEach((p, idx) => {
     const card = el('div', 'proj-card');
+    card.dataset.autoGpu = p.auto_gpu === true ? 'true' : 'false';
     card.append(el('span', 'proj-num', String(idx + 1)), el('span', 'proj-name', stripIds(p.line || p.title || '')));
+    if (p.auto_gpu === true) {
+      const tag = el('span', 'proj-gpu-tag', 'GPU');
+      tag.title = '允许算力智能体自动派生实验 · Auto-GPU enabled';
+      card.append(tag);
+    }
     grid.append(card);
   });
   if (items.length) L.append(grid);
@@ -1226,6 +1234,26 @@ function showDetail(n, byTitle, key) {
   document.querySelectorAll('.nd').forEach(x => x.classList.toggle('sel', x.dataset.key === key));
   const st = ST[n.status] || ST.doing;
   const h = el('h3'); h.id='result-detail-title'; h.append(el('span', 'chip ' + st[1], st[0]), el('span', null, treeCleanTitle(n.title))); box.append(h);
+  {
+    const parts = [];
+    if (Array.isArray(n.tasks) && n.tasks[0]) parts.push('#' + n.tasks[0]);
+    parts.push(treeCleanTitle(n.title));
+    if (n.page) parts.push(n.page);
+    const refText = '[' + parts.join(' | ') + ']';
+    const isEn = typeof document !== 'undefined' && String(document.documentElement?.lang || '').toLowerCase().startsWith('en');
+    const idleLabel = isEn ? '⧉ Copy ref' : '⧉ 引用', doneLabel = isEn ? '✓ Copied' : '✓ 已复制';
+    const bar = el('div', 'drawer-ref-bar'), rb = el('button', 'ref-copy-btn', idleLabel);
+    rb.type = 'button'; rb.title = isEn ? 'Copy stable reference for discussion' : '复制精准引用，粘贴到讨论室指代该节点';
+    rb.dataset.ref = refText;
+    rb.onclick = async () => {
+      try { await navigator.clipboard.writeText(refText); } catch (_) {
+        const ta = document.createElement('textarea'); ta.value = refText; ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (__) {} ta.remove();
+      }
+      rb.textContent = doneLabel; setTimeout(() => { rb.textContent = idleLabel; }, 1400);
+    };
+    bar.append(rb); box.append(bar);
+  }
   if (n.image) { const f = el('figure', 'dhero'), im = el('img'); im.src = '/chat-img/' + n.image; im.alt = treeCleanTitle(n.title); im.loading = 'lazy';
     wireImageZoom(im, [n.image], 0); f.append(im); if (n.image_caption) f.append(el('figcaption', null, n.image_caption)); box.append(f); }
   if (n.summary) box.append(el('div', 'dsummary st-' + (n.status || 'doing'), treeStripIds(n.summary)));

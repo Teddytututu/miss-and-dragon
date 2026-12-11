@@ -44,7 +44,24 @@
     const nowLine=el('div',null,'resource-now');nowLine.style.left=(nameWidth()+(now-origin)/3600000*pph)+'px';nowLine.setAttribute('aria-label',t('现在','Now'));grid.append(nowLine);
     for(const row of plan.jobs.filter(r=>r.state!=='done'&&r.has_gpu!==false)){
       const cleanTitle=stripId(row.title);
-      const line=el('div',null,'resource-row'),label=el('span',cleanTitle,'resource-label');line.append(label);
+      const line=el('div',null,'resource-row'),label=el('span',null,'resource-label');
+      label.append(el('span',cleanTitle,'resource-label-text'));
+      const refId=row.task||row.id||'';
+      if(refId){
+        const refText='[#'+refId+' | '+cleanTitle+']';
+        const rb=el('button','⧉','ref-copy-btn is-hover');rb.type='button';
+        rb.title=t('复制精准引用','Copy stable reference');rb.setAttribute('aria-label',t('复制引用：','Copy reference: ')+cleanTitle);rb.dataset.ref=refText;
+        rb.addEventListener('click',async ev=>{
+          ev.stopPropagation();
+          try{await navigator.clipboard.writeText(refText);}catch(_){
+            const ta=document.createElement('textarea');ta.value=refText;ta.style.cssText='position:fixed;opacity:0';
+            document.body.append(ta);ta.select();try{document.execCommand('copy');}catch(__){}ta.remove();
+          }
+          rb.textContent='✓';setTimeout(()=>{rb.textContent='⧉';},1400);
+        });
+        label.append(rb);
+      }
+      line.append(label);
       if(row.start&&row.finish){const bar=el('button',null,'resource-bar '+row.state);bar.type='button';bar.style.left=(nameWidth()+(new Date(row.start)-origin)/3600000*pph)+'px';bar.style.width=Math.max(3,(new Date(row.finish)-new Date(row.start))/3600000*pph)+'px';bar.setAttribute('aria-label',cleanTitle+' '+date(row.finish));bar.addEventListener('pointerenter',e=>showTip(e,row));bar.addEventListener('focus',e=>showTip(e,row));bar.addEventListener('pointerleave',()=>tip.hidden=true);bar.addEventListener('blur',()=>tip.hidden=true);bar.addEventListener('click',()=>{tip.hidden=true;const entries=typeof treeNodes==='function'?treeNodes():[];const entry=entries.find(x=>row.task&&(x.node.tasks||[]).includes(row.task))||entries.find(x=>x.node.title===row.title);const card=entry&&[...document.querySelectorAll('#tree-body .nd')].find(n=>n.dataset.key===entry.key);if(card)card.click();});line.append(bar);}
       else line.append(el('span',row.state==='waiting_trial'?t('待试跑','Trial needed'):row.state==='paused'?t('暂停','Paused'):t('等前置','Waiting for prerequisite'),'resource-wait'));
       grid.append(line);

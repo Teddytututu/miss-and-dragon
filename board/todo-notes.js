@@ -113,6 +113,27 @@
     addField(tr('参考做法','Suggested steps'), row.how);
     addField(tr('决策参考','Decision notes'), row.decision || row.options);
     if (!panel.childElementCount) panel.append(make('div', 'muted small', tr('暂无更多补充细节。','No extra details recorded.')));
+    const refFoot = make('div', 'note-detail-foot');
+    const refId = row.task ? '#' + row.task : (row.note_id ? '#note:' + String(row.note_id).slice(0, 8) : '');
+    const refText = '[' + (refId ? refId + ' | ' : '') + shortTitle(row) + ']';
+    const labelIdle = tr('⧉ 引用', '⧉ Copy ref'), labelDone = tr('✓ 已复制', '✓ Copied');
+    const refBtn = make('button', 'ref-copy-btn', labelIdle);
+    refBtn.type = 'button';
+    refBtn.title = tr('复制精准引用，粘贴到讨论室精准指代', 'Copy stable reference for discussion');
+    refBtn.setAttribute('aria-label', tr('复制引用：', 'Copy reference: ') + shortTitle(row));
+    refBtn.dataset.ref = refText;
+    refBtn.onclick = async e => {
+      e.stopPropagation();
+      try { await navigator.clipboard.writeText(refText); } catch (_) {
+        const ta = document.createElement('textarea'); ta.value = refText; ta.style.cssText = 'position:fixed;opacity:0';
+        document.body.append(ta); ta.select(); try { document.execCommand('copy'); } catch (__) {} ta.remove();
+      }
+      refBtn.textContent = labelDone;
+      clearTimeout(refBtn._t);
+      refBtn._t = setTimeout(() => { refBtn.textContent = labelIdle; }, 1400);
+    };
+    refFoot.append(refBtn);
+    panel.append(refFoot);
   }
   function toggleDetail(node, row) {
     if (detailOpen.has(row.note_id)) detailOpen.delete(row.note_id);

@@ -48,6 +48,10 @@ html.theme-default .note-project-pill{background:color-mix(in srgb,var(--blue,#2
 .note-detail-v{color:var(--ink);overflow-wrap:anywhere}
 .note-detail-list{margin:2px 0 0;padding-left:18px}
 .note-detail-list li{margin:2px 0}
+.note-detail-foot{display:flex;justify-content:flex-end;margin-top:4px;padding-top:6px;border-top:1px dashed var(--line)}
+.ref-copy-btn{font:inherit;font-size:11px;line-height:1.2;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:3px;transition:color .15s,border-color .15s,opacity .15s}
+.ref-copy-btn:hover,.ref-copy-btn:focus-visible{color:var(--accent,#b4306a);border-color:color-mix(in srgb,var(--accent,#c2386f) 45%,var(--line));opacity:1}
+html.theme-default .ref-copy-btn:hover,html.theme-default .ref-copy-btn:focus-visible{color:var(--blue,#234f75);border-color:color-mix(in srgb,var(--blue,#2b6cb0) 45%,var(--line))}
 .todo-archive{display:none!important}
 
 .note-reply time,.todo-archive-line time{font:10px/1.4 system-ui,sans-serif;color:var(--muted);margin-left:8px;white-space:nowrap}

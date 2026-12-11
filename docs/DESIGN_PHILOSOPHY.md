@@ -20,9 +20,18 @@
 
 For experimental research on shared GPUs or rented cloud compute (such as AutoDL), keeping a seamless queue is essential to avoid idle GPUs and wasted spend.
 
-- **Low-runway alerts are a trigger, not the end goal.** Crossing below the configured queue runway threshold (default **24 hours**, customizable in Settings to 48h, 72h, etc.) exists to signal the agents—not merely to flash a passive red warning at the human.
-- **Automated derive → code → verify → stage loop:** When runway drops below the threshold (or whenever the human adds a new research idea), agents derive the next missing experiments from the active research directions, write the required code, run preflight checks and verification, and stage candidate tickets so the queue can stay as deep as desired.
-- **Mandatory human approval gate:** Derivation, implementation, verification, and staging are automated, **but every experiment's setup must be reviewed and explicitly approved by the human** before it is released onto compute.
+- **Low-runway alerts are a trigger, not the end goal.** Crossing below the configured queue runway threshold (default **24 hours**, measuring **approved pending compute hours only**, customizable in Settings to 48h, 72h, etc.) signals the agents rather than merely flashing a passive warning.
+- **Automated derive → code → verify → stage loop:** When approved runway drops below the threshold (or the human logs a new idea), agents derive follow-up experiments, write the code, pass preflight checks, and stage candidate tickets.
+- **Mandatory human approval gate:** Derivation, coding, verification, and staging are automated, **but experiment setups require explicit human approval** before compute release.
+- **Input hygiene (prevent low-value filler):**
+  - *Three-way ticket triage:* **Human-directed · ready to code** (highest priority, surface right after preflight), **Agent-derived · independent** (primary replenishment pool), and **Agent-derived · dependent on running jobs** (drafted and parked silently until prerequisites finish).
+  - Read only projects tagged `"auto_gpu": true` and result-tree conclusions marked `approved`; cross-check `tree_archive` so rejected dead ends are never revived to pad runtime.
+  - Require a passing minimal dry-run smoke test (dependencies, paths, output permissions, single-step memory check) before placing a candidate ticket on the board.
+- **Throughput control & stop-loss:**
+  - *Dual watermarks:* track **approved pending GPU hours** (prevents starvation) alongside a **pending-review WIP cap of 3–5 tickets** (prevents review fatigue and stale speculative code).
+  - *Parallel vs. sequential horizon:* stock **24–72h** for parallel deterministic runs (baselines, multi-seed fills, cross-dataset evaluations, fixed ablations); prepare at most **one conditional branch layer (`if-pass / if-fail`)** for sequential exploratory ideas.
+  - *Explicit stop-loss permission:* when no high-information-gain experiment is ready, agents must be allowed to recommend leaving compute idle or shutting down rented GPUs instead of fabricating tiny hyperparameter tweaks to silence the trigger.
+  - *Tiered approval gates:* **L1 pre-approved templates** (extra seeds, standard benchmarks, remaining slots of an approved ablation table within a fixed budget cap), **L2 new methods / data / reward edits** (per-ticket one-page diff card covering hypothesis, falsification criterion, key changes, estimated GPU hours, and smoke-test summary — reviewable in 1–2 minutes), and **L3 high-cost / scaled-up cloud runs** (secondary confirmation locking time and spend caps).
 
 ---
 
@@ -54,20 +63,21 @@ For experimental research on shared GPUs or rented cloud compute (such as AutoDL
 ### 5. Main Projects (formerly `Research progress`)
 - AI agents struggle to reliably infer the human's true top-level priorities from raw task logs, and detailed progress paragraphs quickly go stale.
 - Rename the section to **Main Projects** and present a clean, human-owned list of active project titles.
+- Annotate each project with an underlying boolean `"auto_gpu": true/false` (rendering a subtle `GPU` micro-tag when `true`) so automated compute agents only derive experiments under GPU-enabled research tracks and never touch personal or non-compute tracks.
 - Refresh roughly **once a week** so a quick glance always reflects what matters right now.
 
 ### 6. Result Tree (`Results`)
 - The result tree exists to clarify research lineage and surface **reusable, high-quality reports**—not live task progress.
 - **Draft vs. Approved reports**: Unreviewed AI-generated reports default to **Draft**. Only reports explicitly reviewed and approved by the human (reusable snapshots that let you recall what you did and concluded at a glance) graduate to **Approved** via one-click owner approval (`POST /api/tree/approve`).
-- Remove redundant inline search boxes and redundant date suffixes already covered by unread/read markers.
+- Remove redundant inline search boxes (re-introduce a compact collapsible `🔍` trigger beside the filter pills only once `approved` nodes exceed **25**) and redundant date suffixes already covered by unread/read markers.
 - Keep titles strictly about *what is studied*; keep details to concise evaluations/conclusions without mixing in live execution progress.
 - Archive terminated collaborations and rejected experimental dead ends.
-- **Weekly Dreaming consolidation**: Maintain both **Main Projects** and the **Result Tree** on a weekly review cycle (and on direct human request), pruning stale details and turning approved drafts into canonical tree entries.
+- **Weekly Dreaming consolidation**: Maintain both **Main Projects** and the **Result Tree** on a weekly review cycle (and on direct human request); in the backend phase, emit a scheduled weekly "board tidy suggestion" sticky note summarizing stale `draft` reports (`> 7 days`) and idle tasks (`> 14 days`) for one-click archiving into `tree_archive`.
 
 ### 7. GPU / Resource Timeline & Zero Machine IDs
 - Only include compute-consuming experiments; non-GPU tasks stay off the resource timeline.
 - Controlled by the Settings panel toggle (ON by default).
-- Strip internal machine IDs (`T###`) from visible UI labels, tooltips, titles, and summaries; keep IDs strictly in backend files for tooling and agents.
+- Strip internal machine IDs (`T###`) from visible UI faces, titles, tooltips, and summaries; tuck discreet copy-reference (`⧉`) buttons into expanded detail panels (sticky notes, result-tree drawer) and timeline row hovers so the human can still copy an exact `[#ID | title]` token into discussion without cluttering the page.
 - Display remaining queued runway hours and highlight when below the configured auto-replenish threshold (default 24h), linking straight to Settings to adjust the threshold.
 
 ### 8. Task List
@@ -83,3 +93,11 @@ For experimental research on shared GPUs or rented cloud compute (such as AutoDL
 ### 10. Icons & Multi-Agent Artwork
 - Use crisp inline SVG icons for day/night toggles (sun & crescent moon) and the manual-packet / tree-hollow drawer (hand-drawn tree hollow rather than an unrelated star symbol).
 - Maintain a unified pastel watercolor die-cut journal sticker aesthetic across participating agent characters, giving each agent matching expressions and margin stickers (private or third-party artwork remains governed by its own asset license and stays local when non-redistributable).
+
+---
+
+## 4. Lightweight Engineering Contracts & Next-Phase Backlog
+
+- **Canonical field names:** Standardize new board fields (`approved`, `draft`, `auto_gpu`, and structured sticky-note keys `project`, `detail`, `why`, `how`, `decision`) and verify them in unit tests (`tests/test_v061_board_contracts.py`) rather than relying solely on long prose guidelines.
+- **No tail `!important` flattening blocks:** Visual edits adjust existing tokens or source selectors directly; contract tests fail if bulk `!important` override blocks are appended to board CSS tails.
+- **Shared-cluster idle anomaly hint (backend phase):** Keep "occupied by other accounts" footer copy hidden during normal load and queueing; surface a single amber anomaly line only when idle GPUs remain unused for `> 5 minutes` while approved pending tickets are waiting.

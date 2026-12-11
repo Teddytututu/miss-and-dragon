@@ -2,12 +2,15 @@
 .resource-toolbar button,.packet-open{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .resource-runway{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#e8f6ee;color:#1e6a45;border:1px solid #b5dfc7}
 .resource-runway.is-low{background:#fff0ea;color:#b83227;border:1.5px solid #f09589}
-.resource-runway-btn{border:0!important;background:transparent!important;color:inherit!important;padding:0 2px!important;text-decoration:underline;font:inherit;cursor:pointer}
+.resource-toolbar .resource-runway .resource-runway-btn{border:0;background:transparent;color:inherit;padding:0 2px;text-decoration:underline;font:inherit;cursor:pointer}
 .resource-viewport{overflow:auto;touch-action:pan-x pan-y;cursor:grab;max-height:460px;border:1px solid var(--line);border-radius:8px;overscroll-behavior:contain}
 .resource-viewport.dragging{cursor:grabbing;touch-action:none}
 .resource-grid{position:relative;min-width:100%;font:12px/1.5 var(--body-font);background:var(--paper)}
 .resource-row{height:38px;position:relative;border-bottom:1px solid var(--line)}
-.resource-label{position:sticky;left:0;z-index:2;display:flex;align-items:center;height:100%;width:168px;padding:0 12px;box-sizing:border-box;background:var(--paper);border-right:1px solid var(--line);overflow:hidden}
+.resource-label{position:sticky;left:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:4px;height:100%;width:168px;padding:0 10px 0 12px;box-sizing:border-box;background:var(--paper);border-right:1px solid var(--line);overflow:hidden}
+.resource-label-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.resource-label .ref-copy-btn.is-hover{opacity:0;padding:1px 5px;font-size:10.5px;flex-shrink:0}
+.resource-row:hover .resource-label .ref-copy-btn.is-hover,.resource-label:focus-within .ref-copy-btn.is-hover{opacity:.95}
 .resource-bar{position:absolute;height:12px;top:13px;border:0;border-radius:6px;background:var(--viz-running,#719ec0);padding:0;cursor:pointer;min-width:3px}
 .resource-bar.running{background:var(--viz-done,#75a88c)}
 .resource-wait{position:absolute;left:180px;top:9px;color:var(--muted)}
