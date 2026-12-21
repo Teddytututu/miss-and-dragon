@@ -4,39 +4,27 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import shlex
 import subprocess
 import sys
 import threading
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
+from typing import AbstractSet, Any, Dict, List, Mapping, Optional, Sequence, Union
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-try:
-    from board.inbox_cursor import (
-        claim_owner_replies,
-        classify_reply,
-        extract_message_text,
-        extract_parent_ref,
-        resolve_parent_note_kind,
-    )
-    from board.replenish_gate import parse_iso_utc, should_trigger
-except ImportError:
-    web_dir = ROOT / "网页"
-    if web_dir.exists() and str(web_dir) not in sys.path:
-        sys.path.insert(0, str(web_dir))
-    from inbox_cursor import (  # type: ignore[no-redef]
-        claim_owner_replies,
-        classify_reply,
-        extract_message_text,
-        extract_parent_ref,
-        resolve_parent_note_kind,
-    )
-    from replenish_gate import parse_iso_utc, should_trigger  # type: ignore[no-redef]
+from board.inbox_cursor import (
+    claim_owner_replies,
+    classify_reply,
+    extract_message_text,
+    extract_parent_ref,
+    resolve_parent_note_kind,
+)
+from board.replenish_gate import finite_nonnegative_hours, parse_iso_utc, saved_runway_threshold, should_trigger
 
 
 def _atomic_write_json(path: Path, payload: Any) -> None:
@@ -95,15 +83,27 @@ def _load_merged_messages(paths: Sequence[Path]) -> List[Dict[str, Any]]:
     return merged
 
 
-def read_queue_extra_hours(queue_path: Optional[Path], now_utc: datetime, max_age_seconds: int = 1200) -> float:
-    """Read fresh remaining GPU card hours from a queue-estimate snapshot, returning 0.0 when absent or stale."""
+def read_queue_extra_hours(
+    queue_path: Optional[Path], now_utc: datetime, max_age_seconds: int = 1200,
+    *, excluded_ids: Optional[AbstractSet[str]] = None,
+    approved_ids: Optional[AbstractSet[str]] = None,
+    revoked_ids: Optional[AbstractSet[str]] = None,
+) -> float:
+    """Count fresh, explicitly approved queued hours once, outside overview tickets.
+
+    Total or pending-only historical estimates are not approval evidence. A
+    per-job snapshot is authoritative when present, including an empty list.
+    Exact local approval IDs may fill an absent approval field; explicit queue
+    rejections or malformed approval values cannot be overridden. Revocation
+    always takes precedence over old queue approval.
+    """
     if queue_path is None or not Path(queue_path).is_file():
         return 0.0
     try:
         data = json.loads(Path(queue_path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return 0.0
-    if not isinstance(data, Mapping) or data.get("error") or data.get("queue_support_error"):
+    if not isinstance(data, Mapping) or data.get("error") or data.get("queue_support_error") or data.get("stale") is True:
         return 0.0
     raw_ts = data.get("observed_at") or data.get("at") or data.get("generated_at")
     if not raw_ts:
@@ -114,9 +114,61 @@ def read_queue_extra_hours(queue_path: Optional[Path], now_utc: datetime, max_ag
         return 0.0
     if age < -300.0 or age > float(max_age_seconds):
         return 0.0
-    tasks = data.get("tasks")
-    entries = tasks.values() if isinstance(tasks, Mapping) else (tasks if isinstance(tasks, list) else ())
-    return sum(max(0.0, float(t.get("card_hours_left") or 0.0)) for t in entries if isinstance(t, Mapping))
+    excluded = set(excluded_ids or ())
+    approved = set(approved_ids or ())
+    revoked = set(revoked_ids or ())
+
+    def identifier(value: Any) -> str:
+        return value.strip() if isinstance(value, str) else ""
+
+    def hours(value: Any) -> float:
+        if type(value) not in (int, float):
+            return 0.0
+        try:
+            result = float(value)
+        except OverflowError:
+            return 0.0
+        return result if math.isfinite(result) and result >= 0 else 0.0
+
+    amounts: Dict[str, float] = {}
+    if "job_forecasts" in data:
+        rows = data["job_forecasts"]
+        if not isinstance(rows, list):
+            return 0.0
+        for row in rows:
+            if not isinstance(row, Mapping) or not (key := identifier(row.get("id"))):
+                continue
+            identities = {key, identifier(row.get("task"))}
+            has_approval = row.get("approved") is True or ("approved" not in row and key in approved)
+            amount = (hours(row.get("pending_gpu_hours")) if row.get("state") == "queued"
+                      and has_approval and key not in revoked and not identities.intersection(excluded) else 0.0)
+            # Duplicated observations cannot inflate capacity. Conflicting
+            # observations retain the smaller explicitly supported amount.
+            amounts[key] = min(amounts.get(key, amount), amount)
+    else:
+        # A task aggregate cannot identify which hours belong to a revoked
+        # job. Require per-job evidence before using any legacy extra capacity.
+        if revoked:
+            return 0.0
+        tasks = data.get("tasks")
+        if isinstance(tasks, Mapping):
+            entries = tasks.items()
+        elif isinstance(tasks, list):
+            entries = ((None, row) for row in tasks)
+        else:
+            return 0.0
+        for fallback, row in entries:
+            if not isinstance(row, Mapping):
+                continue
+            identities = {identifier(row.get("id")), identifier(row.get("task")), identifier(fallback)} - {""}
+            key = identifier(row.get("task")) or identifier(fallback) or identifier(row.get("id"))
+            if not key:
+                continue
+            amount = (hours(row.get("approved_pending_card_hours_left"))
+                      if not identities.intersection(excluded) else 0.0)
+            amounts[key] = min(amounts.get(key, amount), amount)
+    total = sum(amounts.values())
+    return total if math.isfinite(total) else 0.0
 
 
 def _split_cmd(cmd: str) -> List[str]:
@@ -131,7 +183,7 @@ def run_patrol_once(
     cursor_path: Path,
     outbox_path: Path,
     messages_path: Optional[Union[Path, Sequence[Path]]] = None,
-    threshold_hours: float = 24.0,
+    threshold_hours: Optional[float] = None,
     max_pending: int = 4,
     on_trigger_cmd: Optional[str] = None,
     now: Optional[datetime] = None,
@@ -142,6 +194,10 @@ def run_patrol_once(
     now_utc = (now if now.tzinfo else now.replace(tzinfo=timezone.utc)) if now else datetime.now(timezone.utc)
     now_iso = now_utc.isoformat()
     overview = json.loads(Path(overview_path).read_text(encoding="utf-8"))
+    if threshold_hours is None:
+        threshold_hours = float(saved_runway_threshold(overview))
+    elif isinstance(threshold_hours, bool) or not isinstance(threshold_hours, (int, float)) or not math.isfinite(threshold_hours) or not 1 <= threshold_hours <= 336:
+        raise ValueError("GPU runway threshold must be between 1 and 336 hours")
     cursor: Dict[str, Any] = json.loads(Path(cursor_path).read_text(encoding="utf-8")) if Path(cursor_path).is_file() else {}
     route_a, route_b = 0, 0
     new_events: List[Dict[str, Any]] = []
@@ -210,15 +266,41 @@ def run_patrol_once(
                 else:
                     route_b += 1
 
-    tickets, seen_ids = [], set()
-    for src in (overview.get("tickets") or [], overview.get("tasks") or []):
-        for ticket in (src if isinstance(src, list) else []):
-            if isinstance(ticket, Mapping) and not ((tid := str(ticket.get("id") or ticket.get("task") or "")) and tid in seen_ids):
-                if tid:
-                    seen_ids.add(tid)
-                tickets.append(ticket)
+    source_tickets = [ticket for src in (overview.get("tickets") or [], overview.get("tasks") or [])
+                      if isinstance(src, list) for ticket in src if isinstance(ticket, Mapping)]
 
-    extra_hours = read_queue_extra_hours(queue_estimate_path, now_utc)
+    def ticket_id(ticket):
+        value = ticket.get("id")
+        return value.strip() if isinstance(value, str) else ""
+
+    # Read approval/revocation before deduplication: a later cancellation in
+    # another projection must not be hidden behind an older approved row.
+    revoked_ids = {ticket_id(ticket) for ticket in source_tickets if ticket_id(ticket) and
+                   (ticket.get("approved") is False or ticket.get("status") in
+                    ("cancelled", "canceled", "rejected", "archived", "done", "failed"))}
+    approved_ids = {ticket_id(ticket) for ticket in source_tickets if ticket_id(ticket) and
+                    ticket.get("approved") is True and ticket.get("status") in
+                    ("pending", "submitting", "submitted")} - revoked_ids
+    tickets, seen_ids = [], set()
+    for ticket in source_tickets:
+        if ticket_id(ticket) in revoked_ids:
+            continue
+        tid = str(ticket.get("id") or ticket.get("task") or "")
+        if tid and tid in seen_ids:
+            continue
+        if tid:
+            seen_ids.add(tid)
+        tickets.append(ticket)
+
+    counted_ids = set()
+    for ticket in tickets:
+        if ticket.get("approved") is not True or ticket.get("status") != "pending":
+            continue
+        if finite_nonnegative_hours(ticket.get("gpu_hours", 0.0)) > 0:
+            counted_ids.update(value.strip() for key in ("id", "task")
+                               if isinstance(value := ticket.get(key), str) and value.strip())
+    extra_hours = read_queue_extra_hours(queue_estimate_path, now_utc, excluded_ids=counted_ids,
+                                       approved_ids=approved_ids, revoked_ids=revoked_ids)
     verdict = should_trigger(
         tickets,
         overview.get("todo", []),
@@ -230,7 +312,7 @@ def run_patrol_once(
     )
     reason = verdict.reason
     if verdict.trigger:
-        sig = f"{round(float(verdict.approved_pending_hours), 2)}:{int(verdict.pending_review_notes)}"
+        sig = f"{round(float(verdict.approved_pending_hours), 2)}:{int(verdict.pending_review_notes)}:{float(threshold_hours)}"
         prev = cursor.get("last_low_runway") if isinstance(cursor.get("last_low_runway"), Mapping) else {}
         dedup = prev.get("sig") == sig and bool(prev.get("ts")) and 0.0 <= (now_utc - parse_iso_utc(str(prev["ts"]))).total_seconds() < 1800.0
         if dedup:
@@ -241,6 +323,7 @@ def run_patrol_once(
                 "ts": now_iso,
                 "approved_pending_hours": round(verdict.approved_pending_hours, 2),
                 "pending_review_notes": verdict.pending_review_notes,
+                "threshold_hours": threshold_hours,
             })
             cursor["last_low_runway"] = {"sig": sig, "ts": now_iso}
             _atomic_write_json(Path(cursor_path), cursor)
@@ -258,6 +341,7 @@ def run_patrol_once(
         "route_a_count": route_a,
         "route_b_count": route_b,
         "approved_hours": round(verdict.approved_pending_hours, 2),
+        "threshold_hours": threshold_hours,
         "trigger_reason": reason,
         "emitted": len(new_events),
     }
@@ -267,6 +351,13 @@ def run_patrol_once(
             receipt["callback_rc"] = proc.returncode
         except (subprocess.TimeoutExpired, OSError):
             receipt["callback_rc"] = -1
+    try:
+        from board import cognitive_scheduler as _cog
+        _data_root = Path(overview_path).resolve().parent
+        if _cog.state_path(_data_root).is_file() and _cog.load_state(_data_root)["unsynced_deltas"]:
+            receipt["cognition"] = _cog.sync_and_pack(_data_root, now=now_utc)
+    except Exception:
+        pass
     return receipt
 
 
@@ -277,7 +368,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--cursor", type=Path, required=True)
     ap.add_argument("--outbox", type=Path, required=True)
     ap.add_argument("--queue-estimate", type=Path, default=None)
-    ap.add_argument("--threshold-hours", type=float, default=24.0)
+    ap.add_argument("--threshold-hours", type=float, default=None, help="Override the saved board threshold; otherwise use settings.gpuRunwayAlertHours or 24")
     ap.add_argument("--max-pending", type=int, default=4)
     ap.add_argument("--bootstrap", action="store_true")
     ap.add_argument("--on-trigger-cmd", type=str, default=None)

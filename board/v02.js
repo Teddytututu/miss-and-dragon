@@ -22,7 +22,10 @@
  }
  async function init(){await BoardIdentity.ready;
   quota(await json('/api/schedule'));
-  setInterval(async()=>{try{quota(await json('/api/schedule'));}catch(_){}},45000);
+  let refreshing=false;
+  const refresh=async()=>{if(document.hidden||refreshing)return;refreshing=true;try{quota(await json('/api/schedule'));}catch(_){}finally{refreshing=false;}};
+  setInterval(refresh,45000);
+  document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)refresh();});
  }
  init().catch(e=>{$('#quota-body').textContent=e.message;});
 })();

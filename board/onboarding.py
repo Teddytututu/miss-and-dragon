@@ -190,6 +190,8 @@ def bundled_artwork():
     rows=[]
     for role in ['Claude','GPT']:
         name=assets.avatars().get(role,{}).get('file','');path=assets.ROOT/'board/art'/name
+        if not path.is_file():
+            name='avatar-'+role.lower()+'.svg';path=assets.ROOT/'board/art'/name
         valid=False
         try:
             if path.suffix=='.png':valid=path.is_file() and path.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'

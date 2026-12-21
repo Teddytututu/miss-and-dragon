@@ -32,12 +32,9 @@ def parse_args(argv=None,*,default_actor=None):
     s=sub.add_parser('decision');s.add_argument('action',choices=['list','add','claim','ack']);s.add_argument('--actor',action=UniqueActor,default=default_actor or 'Claude');s.add_argument('--id');s.add_argument('--title');s.add_argument('--why',default='');s.add_argument('--option',action='append',default=[]);s.add_argument('--next');s.add_argument('--evidence')
     s=sub.add_parser('budget');s.add_argument('--input',type=Path,required=True)
     s=sub.add_parser('queue');s.add_argument('--input',type=Path,required=True);s.add_argument('--host');s.add_argument('--queue-root');s.add_argument('--submit',action='store_true')
-    s=sub.add_parser('gpu');s.add_argument('--input',type=Path,required=True)
-    s=sub.add_parser('services');s.add_argument('--config',type=Path)
     s=sub.add_parser('voice');s.add_argument('--config',type=Path,required=True);s.add_argument('--actor',action=UniqueActor,default=default_actor or 'GPT');s.add_argument('--text',required=True)
     s=sub.add_parser('reply');s.add_argument('--config',type=Path);s.add_argument('--actor',action=UniqueActor,default=default_actor or 'GPT');s.add_argument('--text-file',type=Path,required=True)
     s=sub.add_parser('event');s.add_argument('action',choices=['list','enqueue','claim','settle','consume']);s.add_argument('--actor',action=UniqueActor,default=default_actor or 'GPT');s.add_argument('--task');s.add_argument('--stage');s.add_argument('--version');s.add_argument('--body');s.add_argument('--authorization');s.add_argument('--id');s.add_argument('--claim');s.add_argument('--outcome',choices=['sent','failed']);s.add_argument('--consumer')
-    s=sub.add_parser('mail');s.add_argument('file',type=Path)
     s=sub.add_parser('accounts');s.add_argument('action',choices=['init','password','revoke']);s.add_argument('--person',default='owner')
     return p.parse_args(argv)
 
@@ -85,17 +82,11 @@ def execute(a):
             result['submission']=dict(exit_code=sent.returncode,message=sent.stdout.strip(),error=sent.stderr.strip())
             if sent.returncode:raise ValueError('Queue submission returned '+str(sent.returncode)+': '+sent.stderr.strip())
         return result
-    if a.command=='gpu':
-        from board.plugins.gpu_observer import project
-        value=load(a.input);return project(value.get('queue',{}),value.get('gpu_status',{}),now=value.get('now'),profile=value.get('profile',{}))
     if a.command=='budget':
         from board.plugins.budget import decide
         from datetime import datetime,timezone
         value=load(a.input);state=value['state'];now=datetime.fromisoformat(value['now']) if isinstance(value.get('now'),str) else datetime.fromtimestamp(value.get('now',time.time()),timezone.utc)
         return dict(decision=decide(state,value['sample'],value['policy'],now,value.get('direct',False)),state=state)
-    if a.command=='services':
-        from board.plugins.services import snapshot
-        return snapshot(force=True,config=a.config)
     if a.command=='voice':
         from board.plugins.voice_backend import command_speech,speech_lock
         with speech_lock(root/'attachments/voice.lock'):return command_speech(a.actor,a.text,load(a.config))
@@ -111,9 +102,6 @@ def execute(a):
             if a.outcome is None:raise ValueError('Explicit transport --outcome required')
             return events.settle(root,a.id,a.claim,sent=a.outcome=='sent')
         return dict(consumed=events.consume(root,a.consumer,a.id))
-    if a.command=='mail':
-        from board.plugins.mail_lint import check,text_of
-        return dict(issues=check(text_of(a.file)))
     if a.command=='accounts':
         from board.plugins import accounts
         path=root/'attachments/accounts.json'

@@ -336,7 +336,17 @@ def transition(root, action, task, *, by, now=None, **fields):
         storage.write(paths['state'], state)
         storage.write_bytes(spec, spec_before)
         storage.append(paths['log'], record)
-        return record
+    if action == 'deliver':
+        try:
+            from . import cognitive_scheduler as _cog
+            _cog.enqueue_delta(
+                root,
+                path=str(fields.get('evidence') or task),
+                title=str(fields.get('summary') or task),
+            )
+        except Exception:
+            pass
+    return record
 
 
 def _worker_transition(root, action, lease, *, status=None):

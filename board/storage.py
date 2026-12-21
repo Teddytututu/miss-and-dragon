@@ -45,16 +45,8 @@ def replace_with_retry(temp,path,timeout=2):
             time.sleep(.025)
 
 def write(path,value):
-    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     raw=(json.dumps(value,ensure_ascii=False,indent=2,allow_nan=False)+'\n').encode()
-    if path.exists():
-        old=path.read_bytes()
-        if old==raw:return
-        history=path.parent/'history';history.mkdir(exist_ok=True)
-        (history/(path.name+'.'+str(time.time_ns())+'.before')).write_bytes(old)
-    tmp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
-    with tmp.open('xb') as f:f.write(raw);f.flush();os.fsync(f.fileno())
-    replace_with_retry(tmp,path)
+    write_bytes(path,raw)
 
 def append(path,row):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
@@ -82,8 +74,14 @@ def write_bytes(path,raw):
         history=path.parent/'history';history.mkdir(exist_ok=True)
         (history/(path.name+'.'+str(time.time_ns())+'.before')).write_bytes(old)
     temp=path.with_name(path.name+'.'+uuid.uuid4().hex+'.tmp')
-    with temp.open('xb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
-    replace_with_retry(temp,path)
+    try:
+        with temp.open('xb') as stream:stream.write(raw);stream.flush();os.fsync(stream.fileno())
+        replace_with_retry(temp,path)
+    finally:
+        # A failed replace must leave the original and its history intact,
+        # without an ever-growing collection of abandoned partial files.
+        try:temp.unlink(missing_ok=True)
+        except OSError:pass
 
 def update_json(root,relative,transform):
     with locked(root):

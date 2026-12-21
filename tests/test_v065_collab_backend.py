@@ -95,9 +95,9 @@ class CollabBackendV065Tests(unittest.TestCase):
     def test_05_read_queue_extra_hours_ignores_stale_or_error(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             qf = Path(td) / "queue.json"
-            qf.write_text(json.dumps({"at": (T0 - timedelta(minutes=5)).isoformat(), "tasks": {"T1": {"card_hours_left": 10.5}}}), encoding="utf-8")
+            qf.write_text(json.dumps({"at": (T0 - timedelta(minutes=5)).isoformat(), "tasks": {"T1": {"approved_pending_card_hours_left": 10.5}}}), encoding="utf-8")
             self.assertAlmostEqual(read_queue_extra_hours(qf, T0), 10.5)
-            qf.write_text(json.dumps({"at": (T0 - timedelta(minutes=45)).isoformat(), "tasks": {"T1": {"card_hours_left": 10.5}}}), encoding="utf-8")
+            qf.write_text(json.dumps({"at": (T0 - timedelta(minutes=45)).isoformat(), "tasks": {"T1": {"approved_pending_card_hours_left": 10.5}}}), encoding="utf-8")
             self.assertEqual(read_queue_extra_hours(qf, T0), 0.0)
 
     def test_06_patrol_merges_multiple_ledgers_and_queue_estimate(self) -> None:
@@ -106,7 +106,7 @@ class CollabBackendV065Tests(unittest.TestCase):
             ov, cur, out, qf = root / "ov.json", root / "cur.json", root / "out.jsonl", root / "q.json"
             m1, m2 = root / "a.jsonl", root / "b.jsonl"
             ov.write_text(json.dumps(_sample_overview()), encoding="utf-8")
-            qf.write_text(json.dumps({"at": T0.isoformat(), "tasks": {"T1": {"card_hours_left": 28.0}}}), encoding="utf-8")
+            qf.write_text(json.dumps({"at": T0.isoformat(), "tasks": {"T1": {"approved_pending_card_hours_left": 28.0}}}), encoding="utf-8")
             m1.write_text(json.dumps({"id": "x1", "author": "owner", "created_at": T0.isoformat(), "body": "#exp old"}) + "\n", encoding="utf-8")
             m2.write_text(json.dumps({"id": "x1", "author": "owner", "created_at": T0.isoformat(), "body": "#exp old"}) + "\n", encoding="utf-8")
             r_boot = run_patrol_once(ov, cur, out, [m1, m2], now=T0, queue_estimate_path=qf, bootstrap=True)

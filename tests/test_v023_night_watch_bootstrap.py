@@ -91,7 +91,13 @@ class BootstrapNightWatchIntegration(unittest.TestCase):
         result = self.bootstrap.register_night_watch(sys.executable, self.data, dry_run=True)
         self.assertEqual(result['status'], 'preview', result)
         self.assertEqual(result['report']['status'], 'preview')
-        self.assertIn('-WindowStyle Hidden -Command', result['report']['action'])
+        if result['report']['system'] == 'Windows':
+            self.assertIn('-WindowStyle Hidden -Command', result['report']['action'])
+        else:
+            self.assertEqual(result['report']['command'], [])
+            self.assertIn('--respect-cadence', result['report']['manual_command'])
+            self.assertIn('patrol.log', result['report']['manual_command'])
+            self.assertNotIn('task_xml', result['report'])
         self.assertFalse(self.data.exists())
 
     def test_bootstrap_receives_manual_retry_after_mock_scheduler_failure(self):

@@ -31,17 +31,6 @@ The direct `voice` command is itself an explicit playback request. Its configura
 
 The `reply` command reads `data/attachments/voice.json` unless `--config` supplies another file. Reply speech is off by default: set `enabled` to `true` and provide the backend settings to enable it. Optional `mute_until` maps `GPT` or `Claude` to a timezone-aware deadline. Reply receipts go to `attachments/reply-results.jsonl`; the body stays in the supplied text file. Both entry points serialize playback with `attachments/voice.lock`.
 
-## Host hooks
-
-`board/plugins/host_hooks.py` generates command-hook templates for an explicitly selected workspace and host.
-
-```sh
-python board/plugins/host_hooks.py --config host-hooks.json --template claude
-python board/plugins/host_hooks.py --config host-hooks.json --template codex
-```
-
-The configuration requires an existing `workspace`. For compaction recovery, provide a project-relative `pointer` and the allowed `sessions` IDs. Optional `reply_rules` entries contain `id` and `pattern`; `protected_roots` lists explicitly protected read scopes. Claude templates cover `UserPromptSubmit`, `PreToolUse` and `Stop`; Codex templates cover `SessionStart` and `Stop`. The script reads host event JSON from standard input when called without `--template`. Template generation leaves host settings untouched; the Owner reviews and merges selected hooks into the host's own configuration. Fresh installations have no installed plugin hooks.
-
 ## File import and directory observation
 
 `board/plugins/file_import.py` performs one bounded pass over an explicitly configured directory.
@@ -52,27 +41,6 @@ python scripts/integrations.py --data-dir data watch --config import-watch.json
 ```
 
 The `import` command attaches named files to an existing manual packet; `--version` selects an answer version. Observation is off by default. To enable one pass, use a configuration with `enabled: true`, absolute `directory`, existing packet name `packet`, optional `version_id` and `settle_seconds` of at least 1. A file first establishes its observed signature; a later invocation imports it once the signature has stayed stable for the settling interval. Observation records live in `attachments/import-observers/`. The pass skips symlinks, cloud placeholders and files over 50 MiB. Repeated scheduling is an explicit caller choice. See [manual packets](manual-packets.md).
-
-## Mail tone checks
-
-`board/plugins/mail_lint.py` returns rule-level feedback for a named English email draft and reads visible text from HTML drafts.
-
-```sh
-python scripts/integrations.py --data-dir data mail draft.md
-python board/plugins/mail_lint.py draft.html --json
-```
-
-This check runs on demand. The standalone command returns exit code 1 when it finds issues; the integration command returns an `issues` list. Draft editing and sending remain separate actions.
-
-## Process control
-
-`board/plugins/process_control.py` previews or terminates one explicitly registered process.
-
-```sh
-python board/plugins/process_control.py --record process-record.json --pid <pid>
-```
-
-The record needs `pid`, `create_time` and `executable` from the actual process. The default invocation previews the identity check. Add `--apply` only for an authorized stop. The adapter checks PID, executable and creation time again before termination and excludes its own process. Importing or observing processes triggers no stop.
 
 ## Accounts and visitors
 
@@ -87,16 +55,6 @@ python -m board start --data-dir data --accounts --port 8780
 
 Initialization creates `attachments/accounts.json` with one Owner and one visitor. Password commands prompt locally. Ordinary startup leaves account mode off; `--accounts` selects it after initialization. `accounts revoke --person visitor` invalidates the visitor's existing sessions. A guest sees the guest board and discussion and can select their own avatar. The account server keeps the direct loopback boundary; enabling it creates no public listener or proxy deployment.
 
-## Service observation
-
-`board/plugins/services.py` checks an explicit local service catalog and provides a read-only Windows listener inventory.
-
-```sh
-python scripts/integrations.py --data-dir data services --config local-services.json
-```
-
-The catalog is a JSON list of entries with `url` and optional descriptive fields, such as `[{"name":"Local board","url":"http://127.0.0.1:8780/"}]`. Checks accept direct `http://127.0.0.1` URLs and report the HTTP status. Invoke the command to collect a snapshot; a standard board startup installs no service observer. Listener inventory is Windows-specific. Observation leaves the inspected services running.
-
 ## Quota admission
 
 `board/plugins/budget.py` calculates a host quota decision from explicit policy and observed usage.
@@ -106,16 +64,6 @@ python scripts/integrations.py --data-dir data budget --input budget-input.json
 ```
 
 The input contains `state`, `sample` and `policy`, plus optional `now` and `direct`. The sample has `account`, percentage `used` and Unix reset timestamp `reset`. Policy has `daily_percent`, `reserve_percent`, `max_daily_turns`, `interval_seconds` and optional `timezone_offset_hours`. `now` accepts a timezone-aware ISO timestamp or Unix timestamp. The output contains the decision and updated state; the caller persists that state and records actual dispatches. This pure calculation starts no host job or polling loop. The board's built-in patrol scheduler retains its own settings; see [quota](quota.md).
-
-## GPU observation
-
-`board/plugins/gpu_observer.py` projects supplied queue and GPU samples into per-card rows.
-
-```sh
-python scripts/integrations.py --data-dir data gpu --input gpu-input.json
-```
-
-The input has `queue`, `gpu_status`, optional Unix `now` and `profile`. Set `profile.host` to the collector host name; `profile.titles` optionally maps task IDs to display titles. The collector supplies timestamped hosts, GPU samples and process ownership. Queue metadata supplies current job and estimate information. The projection checks freshness and process/task agreement before showing job attribution. It is read-only and runs on demand; collectors and dispatchers are configured separately.
 
 ## Local asset choices
 

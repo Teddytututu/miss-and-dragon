@@ -1,6 +1,7 @@
 """Single-user application bound to IPv4 loopback."""
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from collections import defaultdict
 
 class BoardHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
@@ -66,6 +67,11 @@ def conversation(root,channel=None):
     local_keys=[row['key'] for row in catalog]
     legacy_keys=sorted({emoji for _,_,emoji in active if re.fullmatch(r'bili:[0-9]+',emoji)})
     people={p['id']:{k:p.get(k) for k in ('id','display_name','avatar')} for p in accounts(root)}
+    # Build each reaction summary once instead of scanning the entire ledger
+    # for every message/emoji pair. Unknown historical actors keep their counts.
+    grouped=defaultdict(lambda: defaultdict(list))
+    for mid,actor,emoji in sorted(active):grouped[mid][emoji].append(actor)
+    emoji_order={emoji:index for index,emoji in enumerate((*REACTIONS,*legacy_keys))}
     from datetime import datetime,timezone
     def timestamp(p):
         d=datetime.fromisoformat(p['created_at'].replace('Z','+00:00'));return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
@@ -78,8 +84,10 @@ def conversation(root,channel=None):
         value['can_delete']=not row.get('deleted',False)
         if not row.get('deleted'):value['delete_action']='withdraw' if row.get('author')=='owner' else 'delete'
         if row.get('deleted'):value.pop('reference',None)
-        value['reactions']=[] if row.get('deleted') else [dict(emoji=e,count=sum(mid==row['id'] and em==e for mid,a,em in active),mine=(row['id'],'owner',e) in active,
-            actors=[people[a] for mid,a,em in sorted(active) if mid==row['id'] and em==e and a in people]) for e in (*REACTIONS,*legacy_keys) if any(mid==row['id'] and em==e for mid,a,em in active)]
+        reactions=grouped.get(row['id'],{})
+        value['reactions']=[] if row.get('deleted') else [dict(emoji=emoji,count=len(reactions[emoji]),mine='owner' in reactions[emoji],
+            actors=[people[actor] for actor in reactions[emoji] if actor in people])
+            for emoji in sorted(reactions,key=lambda value:emoji_order.get(value,len(emoji_order))) if emoji in emoji_order]
         items.append(value)
     result=dict(items=items,channel=channel,unified=unified,max_text=6000,reaction_emoji=[*REACTIONS,*local_keys],reaction_catalog=catalog,sticker_catalog=[])
     result['revision']=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest();return result
@@ -92,10 +100,14 @@ def snapshot(root,channel=None,*,read_only=False):
     for line in (root/'board.md').read_text(encoding='utf-8').splitlines():
         cells=[x.strip() for x in line.strip('|').split('|')]
         if len(cells)>=4 and re.fullmatch('T[0-9]+',cells[0]):tasks.append(dict(id=cells[0],title=re.sub(r'\[([^]]+)\]\([^)]+\)',r'\1',cells[1]),status=cells[2],owner=cells[3]))
+    by_id={}
+    for task in tasks:by_id.setdefault(task['id'],task)
     for tid,row in state.get('tasks',{}).items():
-        current=next((x for x in tasks if x['id']==tid),None)
+        current=by_id.get(tid)
         if current:current.update({k:row[k] for k in ['title','status','owner','current_stage'] if k in row})
-        else:tasks.append(dict(id=tid,title=row.get('title',tid),status=row.get('status','待领'),owner=row.get('owner','GPT'),**({'current_stage':row['current_stage']} if 'current_stage' in row else {})))
+        else:
+            current=dict(id=tid,title=row.get('title',tid),status=row.get('status','待领'),owner=row.get('owner','GPT'),**({'current_stage':row['current_stage']} if 'current_stage' in row else {}))
+            tasks.append(current);by_id[tid]=current
     for run in overview.get('runs',[]):run.update(state.get('runs',{}).get(run.get('id'),{}))
     from datetime import datetime,timedelta
     today=datetime.now().astimezone().date()
@@ -158,6 +170,8 @@ def file_upload(root,value):
 
 def create_server(root,port=8780,open_file=None,*,read_only=False):
     root=Path(root).resolve()
+    from .file_cache import FileCache
+    media_cache=FileCache()
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def reject(self,message):
@@ -191,8 +205,7 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             self.end_headers()
             if self.command!='HEAD':self.wfile.write(value)
         def media(self,path,mime=None,headers=()):
-            value=path.read_bytes()
-            etag='"'+hashlib.sha256(value).hexdigest()+'"'
+            value,etag=media_cache.read(path)
             cache=[('Cache-Control','private, max-age=60'),('ETag',etag),*headers]
             if etag in [part.strip() for part in self.headers.get('If-None-Match','').split(',')]:
                 return self.respond(304,b'',mime or 'application/octet-stream',headers=cache)
@@ -218,12 +231,15 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             channel=project.channel_id((query.get('channel') or ['main'])[0])
             if self.command=='POST' and self.headers.get('Origin')!='http://'+authority:return self.reject('Use the board page to send requests')
             if self.command=='POST' and read_only:return self.reject('This preview is read-only')
+            if route=='/api/settings' and self.headers.get('X-Board-Identity') not in {None,'owner'}:return self.reject('Settings belong to the project owner')
             if self.command in {'GET','HEAD'} and route=='/api/avatar/catalog':
                 from .plugins import asset_choices
                 directory=root/'attachments/avatar-catalog'
                 return self.respond(200,dict(choices=asset_choices.catalog(directory) if (directory/'catalog.json').exists() else []))
             from . import report_reader
             if report_reader.dispatch(self,root,route):return
+            from . import topology_view
+            if topology_view.dispatch(self,root,ASSETS,route):return
             if self.command=='GET' and route.startswith('/manual-packets/'):
                 from . import research_view
                 parts=route.split('/')
@@ -237,6 +253,18 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             if private_notes.dispatch(self,root,route,query):return
             if self.command=='POST':
                 p=self.body(68*1024**2 if route=='/api/discussion' else 100_000)
+                if route=='/api/settings':
+                    hours=p.get('gpuRunwayAlertHours')
+                    if set(p)!={'gpuRunwayAlertHours'} or type(hours) is not int or not 1<=hours<=336:
+                        raise ValueError('Provide an integer GPU runway threshold from 1 to 336 hours')
+                    with storage.locked(root):
+                        overview=storage.read(root/'overview.json',{})
+                        previous=overview.get('settings')
+                        settings=dict(previous) if isinstance(previous,dict) else {}
+                        settings['gpuRunwayAlertHours']=hours
+                        overview['settings']=settings
+                        storage.write(root/'overview.json',overview)
+                    return self.respond(200,dict(settings=dict(gpuRunwayAlertHours=hours)))
                 if route=='/api/tree/read':
                     from . import tree_reads
                     return self.respond(200,tree_reads.choose(root,'owner',p))
@@ -248,14 +276,26 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     with storage.locked(root):
                         overview=storage.read(root/'overview.json',{})
                         matched=False
+                        matched_title=''
+                        matched_project=''
                         for link in overview.get('links') or []:
                             if isinstance(link,dict) and link.get('path')==target_path:
                                 link['approved']=approved
                                 link['draft']=not approved
                                 matched=True
+                                matched_title=str(link.get('title') or '')
+                                matched_project=str(link.get('project_id') or '')
                         if not matched:
                             return self.respond(404,dict(error='Report link not found'))
                         storage.write(root/'overview.json',overview)
+                    try:
+                        from . import cognitive_scheduler as _cog
+                        if approved:
+                            _cog.record_approval(root, path=target_path, title=matched_title, project_id=matched_project)
+                        else:
+                            _cog.record_rejection(root, project_id=matched_project, reason='returned_to_draft', item_ids=[target_path])
+                    except Exception:
+                        pass
                     return self.respond(200,dict(ok=True,path=target_path,approved=approved))
                 if route=='/api/decision':
                     from . import decisions
@@ -265,10 +305,26 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     return self.respond(200,asset_choices.select(root/'attachments/avatar-catalog',root/'attachments/avatar-choices',p.get('member','owner'),p['id'],p['crop']))
                 if route in {'/api/todo/batch-decide','/api/todo/tidy-archive'}:
                     from . import batch_actions
+                    _note_meta={}
                     with storage.locked(root):
                         overview=storage.read(root/'overview.json',{})
+                        _nid=str(p.get('note_id') or '').strip()
+                        _note_meta=next((dict(n) for n in (overview.get('todo') or []) if isinstance(n,dict) and str(n.get('id') or '')==_nid),{})
                         code,resp=(batch_actions.handle_todo_batch_decide if route=='/api/todo/batch-decide' else batch_actions.handle_todo_tidy_archive)(overview,p)
                         if code==200:storage.write(root/'overview.json',overview)
+                    if code==200 and route=='/api/todo/batch-decide':
+                        try:
+                            from . import cognitive_scheduler as _cog
+                            _proj_id=str(_note_meta.get('project_id') or '')
+                            _item_kws={str(it.get('item_id') or ''):list(it.get('keywords') or []) for it in (_note_meta.get('items') or []) if isinstance(it,dict)}
+                            _approved_ids=p.get('approved_item_ids') or []
+                            if _approved_ids:_cog.record_approval(root,project_id=_proj_id,ticket_ids=[str(x) for x in _approved_ids])
+                            _reasons=p.get('reject_reasons') or {}
+                            if isinstance(_reasons,dict):
+                                for _iid,_why in _reasons.items():
+                                    _cog.record_rejection(root,project_id=_proj_id,reason=str(_why),keywords=_item_kws.get(str(_iid),()),item_ids=[str(_iid)])
+                        except Exception:
+                            pass
                     return self.respond(code,resp)
                 if route=='/api/todo/action':
                     from . import todo_notes
@@ -297,7 +353,14 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                         return self.respond(201,dict(post=project.project_message(root,prior)))
                     names=[image_upload(root,x) for x in images]
                     uploaded=[file_upload(root,x) for x in files]
-                    return self.respond(201,dict(post=project.post(root,'owner',p.get('body',''),p.get('parent_id'),p.get('client_id'),names,channel,uploaded,digest)))
+                    post=project.post(root,'owner',p.get('body',''),p.get('parent_id'),p.get('client_id'),names,channel,uploaded,digest)
+                    try:
+                        from . import cognitive_scheduler as _cog
+                        _lines=storage.read(root/'overview.json',{}).get('progress_lines') or []
+                        _cog.record_focus(root,text=str(p.get('body','')),project_lines=_lines)
+                    except Exception:
+                        pass
+                    return self.respond(201,dict(post=post))
                 if route in ['/api/bookmark','/api/favorite']:return self.respond(201,dict(post=contacts.favorite(root,p,'owner')))
                 if route=='/api/reaction':
                     mid=p.get('message_id');emoji=p.get('emoji')
@@ -331,13 +394,21 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 return self.respond(200,text,'text/html; charset=utf-8')
             if route=='/favicon.ico':return self.respond(204,b'','image/x-icon')
             if route=='/api/me':return self.respond(200,dict(id='owner',local=local,listener=self.server.server_address[0],channel='main',channels=list(project.CHANNELS),conversations=True))
+            if route=='/api/settings':
+                from .replenish_gate import saved_runway_threshold
+                return self.respond(200,dict(settings=dict(gpuRunwayAlertHours=saved_runway_threshold(storage.read(root/'overview.json',{})))))
             if route=='/api/accounts':return self.respond(200,dict(accounts=accounts(root)))
-            if route=='/api/board':return self.respond(200,snapshot(root,channel if 'channel' in query else None,read_only=read_only))
+            if route=='/api/board':
+                value=snapshot(root,channel if 'channel' in query else None,read_only=read_only)
+                if (query.get('since') or [None])[0]==value['revision']:return self.respond(204)
+                return self.respond(200,value)
             if route=='/api/discussion':return self.respond(200,conversation(root,channel if 'channel' in query else None))
             if route=='/api/conversations':
                 seen=json.loads((query.get('seen') or ['{}'])[0]);rows=[]
+                by_channel=defaultdict(list)
+                for post in project.all_posts(root):by_channel[post.get('channel','main')].append(post)
                 for cid,label in project.CHANNELS.items():
-                    posts=[p for p in project.all_posts(root) if p.get('channel','main')==cid];last=posts[-1] if posts else None;stamp=seen.get(cid,'') if isinstance(seen,dict) else ''
+                    posts=by_channel[cid];last=posts[-1] if posts else None;stamp=seen.get(cid,'') if isinstance(seen,dict) else ''
                     from datetime import datetime,timezone
                     def epoch(value):
                         try:
@@ -350,7 +421,7 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             if route=='/api/schedule':return self.respond(200,storage.read(root/'attachments/schedule.json',{}) if read_only else scheduler.refresh(root))
             name=route[1:]
             if route=='/help':name='help.html'
-            if name in STATIC:return self.respond(200,(ASSETS/name).read_bytes(),mimetypes.guess_type(name)[0] or 'application/octet-stream')
+            if name in STATIC:return self.media(ASSETS/name)
             if re.fullmatch(r'/(?:art|reactions)/[a-z0-9_-]+\.(?:svg|png|json)',route):
                 path=contained(ASSETS,route[1:])
                 if path.is_file():return self.media(path)

@@ -3,8 +3,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+import math
 import re
 from typing import AbstractSet, Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+
+
+def saved_runway_threshold(overview: Mapping[str, Any]) -> int:
+    """Use the owner's persisted valid integer, or the established 24-hour default."""
+    settings = overview.get("settings")
+    hours = settings.get("gpuRunwayAlertHours") if isinstance(settings, Mapping) else None
+    return hours if type(hours) is int and 1 <= hours <= 336 else 24
 
 
 def parse_iso_utc(raw: str) -> datetime:
@@ -82,6 +90,17 @@ class BatchDecisionResult:
     archived_rejections: List[Dict[str, Any]]
 
 
+def finite_nonnegative_hours(value: Any) -> float:
+    """Accept historical numeric strings without treating invalid data as capacity."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return 0.0
+    try:
+        hours = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return hours if math.isfinite(hours) and hours >= 0 else 0.0
+
+
 def should_trigger(
     tickets: Sequence[Mapping[str, Any]],
     todo_notes: Sequence[Mapping[str, Any]],
@@ -94,13 +113,14 @@ def should_trigger(
     """Dual-counter + stop-loss cooldown trigger (counts approved pending GPU hours only)."""
     now_utc = _norm_dt(now)
     ticket_hours = sum(
-        float(t.get("gpu_hours", 0.0))
+        finite_nonnegative_hours(t.get("gpu_hours", 0.0))
         for t in tickets
-        if t.get("approved") is True
+        if isinstance(t, Mapping) and t.get("approved") is True
         and t.get("status") == "pending"
-        and float(t.get("gpu_hours", 0.0)) > 0.0
     )
-    approved_hours = ticket_hours + max(0.0, float(extra_approved_hours or 0.0))
+    # Finite individual values can still overflow when summed. Unknown total
+    # capacity must never suppress the low-runway signal indefinitely.
+    approved_hours = finite_nonnegative_hours(ticket_hours + finite_nonnegative_hours(extra_approved_hours))
     review_notes = sum(
         1
         for n in todo_notes
@@ -150,6 +170,7 @@ def validate_candidate(
     tree_archive: Sequence[Mapping[str, Any]],
     existing_tickets: Sequence[Mapping[str, Any]],
     max_vram_gb: float = 24.0,
+    rejected_rules: Optional[Sequence[Mapping[str, Any]]] = None,
 ) -> ValidationResult:
     """Check auto_gpu scope, approved links, nested archive collisions, depth <= 1, and dry-run proof."""
     errors: List[str] = []
@@ -197,6 +218,19 @@ def validate_candidate(
         if _keyword_in_corpus(kw, corpus):
             errors.append(f"archived_route_collision:{kw}")
             break
+
+    if rejected_rules:
+        try:
+            from .cognitive_scheduler import matches_rejected_rule
+        except ImportError:
+            try:
+                from cognitive_scheduler import matches_rejected_rule  # type: ignore[no-redef]
+            except ImportError:
+                matches_rejected_rule = None
+        if matches_rejected_rule is not None:
+            for rid in matches_rejected_rule(candidate, rejected_rules):
+                errors.append(f"rejected_rule_collision:{rid}")
+                break
 
     origin = candidate.get("origin", "agent")
     dep_kind = candidate.get("dependency_kind", "independent")

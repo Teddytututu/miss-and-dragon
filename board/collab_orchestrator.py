@@ -299,7 +299,15 @@ def run_orchestrator_once(
         events = [json.loads(ln) for ln in pending_lines]
         overview = json.loads(overview_path.read_text(encoding="utf-8"))
         queue_est = json.loads(queue_estimate_path.read_text(encoding="utf-8")) if queue_estimate_path and queue_estimate_path.is_file() else None
+        rejected_rules: List[Dict[str, Any]] = []
+        try:
+            from . import cognitive_scheduler as _cog
+            rejected_rules = list(_cog.load_state(overview_path.resolve().parent).get("rejected_rules") or [])
+        except Exception:
+            rejected_rules = []
         packet = build_context_packet(overview, events, queue_est)
+        if rejected_rules:
+            packet["rejected_rules"] = rejected_rules[-40:]
         batch_id = f"{now_utc.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
         probe = dry_run_probe or default_dry_run_probe
         b_cfg = config.get("builder") or {}
@@ -364,6 +372,7 @@ def run_orchestrator_once(
                     overview.get("tree_archive") or [],
                     overview.get("tickets") or [],
                     max_vram_gb=max_vram,
+                    rejected_rules=rejected_rules or None,
                 )
                 if not val.ok:
                     return _commit_state({"status": "validation_rejected", "errors": list(val.errors), "skeptic": skeptic_note, "consumed": len(events)})

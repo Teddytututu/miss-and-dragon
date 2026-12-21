@@ -927,10 +927,10 @@ body.result-drawer-resizing iframe{pointer-events:none}
 /* Collapsible settings panel, SVG day/night toggle, readable task typography, main projects, and draft/approved badges. */
 html.theme-pink .hero-hi:hover{background:var(--grid),#fffdfb}
 #nav-tools{display:flex;align-items:center;justify-content:center;gap:8px;margin:4px 0 6px;flex-wrap:wrap}
-#nav .v2-night,#nav #settings-toggle{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 9px;border:1px solid var(--line,#e3c6d3);border-radius:999px;background:var(--card,#fff);color:var(--ink);font:600 12px/1 var(--body-font);cursor:pointer;transition:transform .16s ease,border-color .16s ease}
+#nav .v2-night,#nav #settings-toggle,#nav #topo-open{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:28px;padding:0 9px;border:1px solid var(--line,#e3c6d3);border-radius:999px;background:var(--card,#fff);color:var(--ink);font:600 12px/1 var(--body-font);cursor:pointer;text-decoration:none;transition:transform .16s ease,border-color .16s ease}
 #nav .v2-night{width:32px;padding:0}
-#nav .v2-night:hover,#nav #settings-toggle:hover,#nav #settings-toggle[aria-expanded="true"]{border-color:var(--accent,#c2386f);transform:translateY(-1px)}
-html.theme-default #nav .v2-night:hover,html.theme-default #nav #settings-toggle:hover,html.theme-default #nav #settings-toggle[aria-expanded="true"]{border-color:var(--blue)}
+#nav .v2-night:hover,#nav #settings-toggle:hover,#nav #settings-toggle[aria-expanded="true"],#nav #topo-open:hover{border-color:var(--accent,#c2386f);transform:translateY(-1px)}
+html.theme-default #nav .v2-night:hover,html.theme-default #nav #settings-toggle:hover,html.theme-default #nav #settings-toggle[aria-expanded="true"],html.theme-default #nav #topo-open:hover{border-color:var(--blue)}
 html.night{color-scheme:dark;--bg:#181622;--paper:#211e2d;--card:#211e2d;--ink:#f0eaf5;--muted:#a99eb8;--line:#3a334a}
 html.night body{background:var(--bg);color:var(--ink)}
 html.night.theme-pink .hero-hi,html.night.theme-pink .hero-hi:hover{background:var(--card)!important;border-color:var(--line)!important}
@@ -959,6 +959,9 @@ html.theme-default .settings-switch input:checked+i{background:var(--blue,#2b6cb
 .settings-presets button.on{background:color-mix(in srgb,var(--accent,#d6407c) 14%,var(--card,#fff));border-color:var(--accent,#d6407c);color:var(--accent,#b4306a)}
 html.theme-default .settings-presets button.on{background:color-mix(in srgb,var(--blue) 14%,var(--card,#fff));border-color:var(--blue);color:var(--blue)}
 .settings-presets input[type=number]{width:62px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:600 12px var(--body-font);text-align:center}
+.settings-status{font-size:12px;margin:0;color:var(--muted)}
+.settings-status:empty{display:none}
+.settings-status.is-error{color:var(--danger,#a23b3b)}
 .settings-foot{font-size:11.5px;color:var(--muted);padding-top:6px;border-top:1px dashed var(--line)}
 .proj-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:12px;color:var(--muted)}
 .proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
@@ -969,7 +972,10 @@ html.theme-default .proj-num{background:color-mix(in srgb,var(--blue) 13%,var(--
 .proj-name{font-size:14px;font-weight:600;color:var(--ink);line-height:1.45;flex:1}
 .proj-gpu-tag{font-size:10px;font-weight:600;letter-spacing:.04em;padding:1px 6px;border-radius:999px;border:1px solid var(--line);color:var(--muted);opacity:.78;white-space:nowrap}
 .drawer-ref-bar{display:flex;align-items:center;justify-content:flex-end;margin:-2px 0 8px}
-.tree-filter-pills{display:inline-flex;align-items:center;gap:4px}
+.tree-filter-pills{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px}
+.tree-search-toggle{min-width:28px}
+.tree-query{min-width:100px;width:min(180px,45vw);padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--card,#fff);color:var(--ink);font:inherit}
+.tree-query:focus{outline:2px solid var(--accent);outline-offset:2px}
 .tree-filter-pill{font:600 12px/1 var(--body-font);padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);cursor:pointer}
 .tree-filter-pill.on{background:color-mix(in srgb,var(--accent,#d6407c) 13%,var(--card,#fff));border-color:var(--accent,#d6407c);color:var(--accent,#b4306a)}
 .tree-page-draft,.tree-page-approved{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;margin-right:4px;flex:none}
@@ -1137,10 +1143,10 @@ function renderPlan(days) {
     box.append(d); }
 }
 
-const CODE = /（?\(?T\d{3}\)?）?/g;
+const CODE = /（?\(?T\d{3,}\)?）?/g;
 function stripIds(text) {
   return String(text || '')
-    .replace(/（\s*T\d{3}R?\s*）|\(\s*T\d{3}R?\s*\)|(?<![A-Za-z0-9])T\d{3}R?(?:[-_][A-Za-z0-9]+)?(?![A-Za-z0-9])/gi, '')
+    .replace(/（\s*T\d{3,}R?\s*）|\(\s*T\d{3,}R?\s*\)|(?<![A-Za-z0-9])T\d{3,}R?(?:[-_][A-Za-z0-9]+)?(?![A-Za-z0-9])/gi, '')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[·:：、\s]+/, '')
     .trim();
@@ -1168,7 +1174,7 @@ function renderProgress(o) {
   const names = taskNames(o.task_groups), R = $('#runs'); R.replaceChildren();
   // Running experiments already show in the results tree and the task list; the separate run panel is retired.
   if (!o.show_runs) return;
-  const runs = (o.runs || []).map(r => { const id = (r.name.match(/T\d{3}/) || [])[0];
+  const runs = (o.runs || []).map(r => { const id = (r.name.match(/T\d{3,}/) || [])[0];
     return {...r, label: (id && names[id]) || r.name.replace(CODE, '').trim()}; });
   const active = runs.filter(r => r.done < r.total), done = runs.filter(r => r.done >= r.total);
   const row = r => { const x = el('div', 'run' + (r.done >= r.total ? ' done' : '')); const bar = el('div', 'bar'), i = el('i');
@@ -1299,9 +1305,9 @@ function showDetail(n, byTitle, key) {
 let TREE_O = null;
 let treeRenderStamp = '';
 let treeUnreadOnly = false;
-let treeReportFilter = 'all';
+let treeReportFilter = 'all', treeQuery = '', treeSearchOpen = false;
 let treeChainTitle = null;
-const treeStripIds = s => String(s || '').replace(/（\s*T\d{3}R?\s*）|\(\s*T\d{3}R?\s*\)|(?<![A-Za-z0-9])T\d{3}R?(?:[-_][A-Za-z0-9]+)?(?![A-Za-z0-9])/gi, '').replace(/\s{2,}/g, ' ').replace(/^[·:：、\s]+/, '').trim();
+const treeStripIds = s => String(s || '').replace(/（\s*T\d{3,}R?\s*）|\(\s*T\d{3,}R?\s*\)|(?<![A-Za-z0-9])T\d{3,}R?(?:[-_][A-Za-z0-9]+)?(?![A-Za-z0-9])/gi, '').replace(/\s{2,}/g, ' ').replace(/^[·:：、\s]+/, '').trim();
 const treeCleanTitle = s => treeStripIds(String(s || '').replace(/^主张[一二三]：|^普遍性：/, '')).replace(/[（(]\s*(?:20\d{2}[-/])?\d{1,2}[-/]\d{1,2}\s*[）)]\s*$/g, '').trim();
 const treeIsApproved = link => Boolean(link && link.approved === true && !link.draft);
 let treeReadVersions = {};
@@ -1412,22 +1418,46 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && treeChainTitle) { treeChainTitle = null; treePaintChain(); }
 });
 
+function treeFilterState(o, {query = '', report = 'all', unread = false} = {}) {
+  const links = new Map((o.links || []).map(link => [link.path, link]));
+  const main = new Map(), visible = new Set(); let approvedCount = 0;
+  const collect = node => {
+    const first = (node.reports || [])[0] || node.page;
+    const link = links.get(typeof first === 'string' ? first : first?.path); main.set(node, link);
+    if (treeIsApproved(link) && !link.archived) approvedCount++;
+    (node.children || []).forEach(collect);
+  };
+  (o.tree || []).forEach(collect);
+  const enabled = approvedCount > 25, needle = enabled ? String(query).trim().toLocaleLowerCase() : '';
+  let matches = 0;
+  const visit = node => {
+    const link = main.get(node); let childMatch = false, textMatch = true;
+    for (const child of node.children || []) if (visit(child)) childMatch = true;
+    if (needle) {
+      const reports = (node.reports || []).map(ref => links.get(typeof ref === 'string' ? ref : ref?.path)?.title || '');
+      textMatch = [node.title, node.summary, link?.title, ...reports].filter(Boolean).join(' ').toLocaleLowerCase().includes(needle);
+    }
+    const selfMatch = textMatch && (!unread || treeIsUnread(node)) &&
+      (report === 'all' || Boolean(link) && (report === 'approved' ? treeIsApproved(link) : !treeIsApproved(link)));
+    if (selfMatch) matches++;
+    if (selfMatch || childMatch) visible.add(node);
+    return selfMatch || childMatch;
+  };
+  (o.tree || []).forEach(visit);
+  return {enabled, approvedCount, query:needle, matches, mainLink:node=>main.get(node), has:node=>visible.has(node)};
+}
 function renderTree(o, force = false) {
   TREE_O = o;
+  if ($('#tree-query')?.dataset.composing === '1') return;
   const stamp = JSON.stringify([o.tree, o.results, o.links, BOARD.tasks.map(task => [task.id, task.status])]);
   if (!force && treeRenderStamp === stamp) return;
   treeRenderStamp = stamp;
   const box = $('#tree-body'), fragment = document.createDocumentFragment();
   const byTitle = {}; (o.results || []).forEach(result => byTitle[result.title] = result);
   const isCollapsed = (key, depth) => collapsed.has(key) ? collapsed.get(key) : depth >= 2;
-  const hasUnread = node => treeIsUnread(node) || (node.children || []).some(hasUnread);
-  const nodeLink = node => node.page ? (o.links || []).find(l => l.path === node.page) : null;
-  const matchesFilter = node => {
-    if (treeReportFilter === 'all') return true;
-    const lk = nodeLink(node);
-    const selfOk = lk ? (treeReportFilter === 'approved' ? treeIsApproved(lk) : !treeIsApproved(lk)) : false;
-    return selfOk || (node.children || []).some(matchesFilter);
-  };
+  const filterState = treeFilterState(o, {query:treeQuery, report:treeReportFilter, unread:treeUnreadOnly});
+  if (!filterState.enabled) { treeQuery = ''; treeSearchOpen = false; }
+  const nodeLink = filterState.mainLink;
   const shortTitle = title => treeCleanTitle(title);
   const card = (node, depth, key) => {
     const status = ST[node.status] || ST.doing;
@@ -1441,7 +1471,7 @@ function renderTree(o, force = false) {
     mark.onclick = event => { event.stopPropagation(); if (treeIsUnread(node)) treeMarkRead(node); else treeMarkUnread(node); paint(); if (treeUnreadOnly) renderTree(TREE_O, true); };
     card.append(mark);
     const head = el('div', 'tree-node-head'); head.append(el('span', 'st', status[0]));
-    if (node.page) {
+    if (nodeLink(node)) {
       const link = nodeLink(node);
       if (link) {
         const approved = treeIsApproved(link);
@@ -1479,10 +1509,10 @@ function renderTree(o, force = false) {
     return card;
   };
   const branch = (node, depth, key) => {
-    if ((treeUnreadOnly && !hasUnread(node)) || !matchesFilter(node)) return null;
+    if (!filterState.has(node)) return null;
     const wrap = el(depth === 0 ? 'div' : 'li', depth === 0 ? 'root' : null); wrap.append(card(node, depth, key));
     const children = node.children || [];
-    if (children.length && (treeReportFilter !== 'all' || treeUnreadOnly || !(depth > 0 && isCollapsed(key, depth)))) {
+    if (children.length && (filterState.query || treeReportFilter !== 'all' || treeUnreadOnly || !(depth > 0 && isCollapsed(key, depth)))) {
       const list = el('ul', 'kids'); children.forEach((child, i) => { const item = branch(child, depth + 1, key + '.' + i); if (item) list.append(item); });
       if (list.childElementCount) wrap.append(list);
     }
@@ -1501,10 +1531,31 @@ function renderTree(o, force = false) {
     p.onclick = () => { treeReportFilter = val; renderTree(TREE_O, true); };
     pills.append(p);
   }
+  // Keep search folded until it becomes useful: 26 or more approved nodes.
+  let searchFocus = false, selection = null;
+  if (filterState.enabled) {
+    const searchToggle = el('button', 'tree-filter-pill tree-search-toggle', '🔍'); searchToggle.type = 'button';
+    searchToggle.setAttribute('aria-label', treeSearchOpen ? '收起结果检索' : '搜索结果与报告');
+    searchToggle.setAttribute('aria-expanded', String(treeSearchOpen)); searchToggle.setAttribute('aria-controls', 'tree-query');
+    searchToggle.onclick = () => { treeSearchOpen = !treeSearchOpen; if (!treeSearchOpen) treeQuery = ''; renderTree(TREE_O, true); if (treeSearchOpen) $('#tree-query')?.focus({preventScroll:true}); else $('#tree-body .tree-search-toggle')?.focus({preventScroll:true}); };
+    pills.append(searchToggle);
+    if (treeSearchOpen) {
+      const previous = $('#tree-query'); searchFocus = document.activeElement === previous; selection = previous ? [previous.selectionStart, previous.selectionEnd] : null;
+      const search = el('input', 'tree-query'); search.id = 'tree-query'; search.type = 'search'; search.maxLength = 200;
+      search.value = treeQuery; search.placeholder = '搜索结果与报告'; search.setAttribute('aria-label', '搜索结果与报告');
+      search.oninput = event => { if (!event.isComposing) { treeQuery = search.value; renderTree(TREE_O, true); } };
+      search.oncompositionstart = () => { search.dataset.composing = '1'; };
+      search.oncompositionend = () => { delete search.dataset.composing; treeQuery = search.value; renderTree(TREE_O, true); };
+      search.onkeydown = event => { if (event.key === 'Escape') { event.stopPropagation(); searchToggle.onclick(); } };
+      pills.append(search);
+    }
+  }
   tools.append(legend, expand, collapse, filter, pills); fragment.append(tools);
   (o.tree || []).forEach((node, i) => { const item = branch(node, 0, 'tree' + i); if (item) { const map = el('div', 'mm'); map.append(item); fragment.append(map); } });
+  if (filterState.query && !filterState.matches) fragment.append(el('p', 'muted', '没有匹配的结果，可换个关键词或调整筛选。'));
   if (treeUnreadOnly && !treeNodes().some(row => treeIsUnread(row.node))) fragment.append(el('p', 'muted', '这些结果都看过了。'));
   box.replaceChildren(fragment); treeUpdateUnread(); treePaintChain();
+  if (searchFocus) { const input = $('#tree-query'); input?.focus({preventScroll:true}); if (selection && input?.setSelectionRange) input.setSelectionRange(...selection); }
 }
 
 
@@ -1519,7 +1570,7 @@ function taskDetailRows(task, meta, overview) {
   const spec = descriptions[task.id] || [], rows = [];
   // Expanded task details contain goal, deliverable and one current update.
   const norm = x => String(x||'').replace(/[\s·:：,，。;；()（）]/g,'');
-  const cleanId = s => typeof stripIds === 'function' ? stripIds(s) : String(s||'').replace(/\bT\d{2,4}\b[\s:：·\-—]*/g,'').replace(/\s{2,}/g,' ').trim();
+  const cleanId = s => typeof stripIds === 'function' ? stripIds(s) : String(s||'').replace(/\bT\d{3,}\b[\s:：·\-—]*/g,'').replace(/\s{2,}/g,' ').trim();
   const add = (label,text) => { if (text) rows.push({label,text:cleanId(text)}); };
   add('目标', meta.description || spec[0]); add('交付', meta.deliverable || spec[1]);
   const run = (overview.runs || []).find(r => r.task_id === task.id || r.id === task.id);
@@ -1536,7 +1587,7 @@ function taskEntries(o, tasks) {
   const meta = {};
   for (const group of o.task_groups || []) for (const task of group.tasks || []) meta[task.id] = {...task, group:group.group};
   return tasks.map(t => {
-    const g = meta[t.id] || {}, rawTitle = g.name || (t.title || '').replace(CODE, ''), title = (typeof stripIds === 'function' ? stripIds(rawTitle) : String(rawTitle).replace(/\bT\d{2,4}\b[\s:：·\-—]*/g,'').replace(/\s{2,}/g,' ')).trim();
+    const g = meta[t.id] || {}, rawTitle = g.name || (t.title || '').replace(CODE, ''), title = (typeof stripIds === 'function' ? stripIds(rawTitle) : String(rawTitle).replace(/\bT\d{3,}\b[\s:：·\-—]*/g,'').replace(/\s{2,}/g,' ')).trim();
     const category = taskCategory(title, g.group || '');
     const owner = g.who || t.owner || 'GPT';
     const state = taskState(t);
@@ -1715,13 +1766,21 @@ function renderFiles(links) {
 }
 
 let lastRev = '';
+let refreshInFlight = false, refreshPending = false;
 async function load() {
+  if (refreshInFlight) { refreshPending = true; return; }
+  if (document.hidden) return;
+  refreshInFlight = true;
+  const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const requestedChannel=BoardIdentity.channel;
-    const d = await (await fetch('/api/board', {cache: 'no-store'})).json();
+    const requestedChannel=BoardIdentity.channel, settingsGeneration=window.BoardSettings?.generation ?? 0;
+    const response = await fetch('/api/board'+(lastRev?'?since='+encodeURIComponent(lastRev):''), {cache: 'no-store',signal:controller.signal});
+    if (response.status === 204) return;
+    if (!response.ok) throw new Error('Board request failed: '+response.status);
+    const d = await response.json();
     if(requestedChannel!==BoardIdentity.channel)return;
     if (d.revision === lastRev) return; lastRev = d.revision;
-    const o = d.overview || {};
+    const o = d.overview || {}; window.BoardSettings?.applyServer(o.settings, settingsGeneration);
     window.dispatchEvent(new CustomEvent("overview",{detail:{overview:o,tasks:d.tasks||[]}}));
     BOARD = {tasks: d.tasks || [], names: taskNames(o.task_groups)};
     renderTodo(o.todo || [],o.todo_done||[]); renderPlan(o.schedule || []);
@@ -1729,6 +1788,10 @@ async function load() {
     renderTasks(o, d.tasks || []); renderFiles(o.links);
     DiscussionRoom.update(d.discussion); window.dockUnread && window.dockUnread((d.discussion || {}).items);
   } catch (e) { console.warn('Board refresh failed', e); }
+  finally {
+    clearTimeout(timeout); refreshInFlight = false;
+    if (refreshPending) { refreshPending = false; load(); }
+  }
 }
 const secs = [...document.querySelectorAll('main section')];
 function spy() { let cur = secs[0].id; for (const s of secs) if (!s.classList.contains('dock') && s.getBoundingClientRect().top < 120) cur = s.id;
@@ -1767,7 +1830,10 @@ const treeReadSync = BoardTreeReadSync.install({
 renderTree = treeReadSync.render;
 treeMarkRead = treeReadSync.markRead;
 treeMarkUnread = treeReadSync.markUnread;
-load().then(spy); setInterval(load, 20000); setInterval(() => { lastRev = ''; load(); }, 300000);
+load().then(spy); setInterval(load, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+window.addEventListener('boardrefresh', () => { lastRev = ''; load(); });
+window.addEventListener('boardchannel', () => { lastRev = ''; load(); });
 })();
 </script>
 <script id="greeting-js">
@@ -1794,25 +1860,69 @@ load().then(spy); setInterval(load, 20000); setInterval(() => { lastRev = ''; lo
   document.querySelectorAll('.theme-switch button').forEach(b => b.onclick = () => set(b.dataset.t));
   set((localStorage.getItem('boardTheme') || 'default').replace('ztmy', 'pink'));
 
-  const SKEY = 'board-settings-v1', NKEY = 'boardNight';
-  let settings = {showGpuCards: true, showGpuTimeline: true, gpuRunwayAlertHours: 24};
+  const NKEY = 'boardNight';
+  const preferences = {get:key=>{try{return localStorage.getItem(key);}catch(_){return null;}},set:(key,value)=>{try{localStorage.setItem(key,value);}catch(_){}}};
+  const BoardSettings = (() => {
+  const KEY = 'board-settings-v1';
+  const defaults = {showGpuCards: true, showGpuTimeline: true, gpuRunwayAlertHours: 24};
+  let state = {...defaults};
   try {
-    const raw = JSON.parse(localStorage.getItem(SKEY) || '{}');
-    if (typeof raw.showGpuCards === 'boolean') settings.showGpuCards = raw.showGpuCards;
-    if (typeof raw.showGpuTimeline === 'boolean') settings.showGpuTimeline = raw.showGpuTimeline;
-    if (Number.isFinite(+raw.gpuRunwayAlertHours) && +raw.gpuRunwayAlertHours >= 1) settings.gpuRunwayAlertHours = Math.round(+raw.gpuRunwayAlertHours);
+    const raw = JSON.parse(preferences.get(KEY) || '{}');
+    if (raw && typeof raw === 'object') {
+      if (typeof raw.showGpuCards === 'boolean') state.showGpuCards = raw.showGpuCards;
+      if (typeof raw.showGpuTimeline === 'boolean') state.showGpuTimeline = raw.showGpuTimeline;
+      if (Number.isInteger(raw.gpuRunwayAlertHours) && raw.gpuRunwayAlertHours >= 1 && raw.gpuRunwayAlertHours <= 336) state.gpuRunwayAlertHours = raw.gpuRunwayAlertHours;
+    }
   } catch (_) {}
   const listeners = new Set();
-  const BoardSettings = {
-    get: () => ({...settings}),
-    set: patch => { settings = {...settings, ...patch}; try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (_) {} listeners.forEach(fn => { try { fn(settings); } catch (_) {} }); },
-    onChange: fn => listeners.add(fn)
+  let generation = 0, pending = 0, knownThreshold = state.gpuRunwayAlertHours, writes = Promise.resolve();
+  let status = {message:'', error:false};
+  const notify = () => listeners.forEach(fn => { try { fn(state); } catch (_) {} });
+  const set = patch => { state = {...state, ...patch}; try { preferences.set(KEY, JSON.stringify(state)); } catch (_) {} notify(); };
+  const validHours = hours => Number.isInteger(hours) && hours >= 1 && hours <= 336;
+  return {
+    get: () => ({...state}), set,
+    get generation() { return generation; },
+    status: () => ({...status, pending:pending > 0}),
+    onChange: fn => { listeners.add(fn); },
+    applyServer: (settings, requestedGeneration) => {
+      const hours = settings?.gpuRunwayAlertHours;
+      if (pending || requestedGeneration !== generation) return;
+      if (!validHours(hours)) {
+        if (hours == null && state.gpuRunwayAlertHours !== 24 && !status.message) { status = {migration:true, message:'本机旧提醒线为 '+state.gpuRunwayAlertHours+'h，后台默认24h；重新选择后同步。', error:false, migration:true}; notify(); }
+        return;
+      }
+      knownThreshold = hours;
+      const clearMigration = status.migration === true; if (clearMigration) status = {message:'', error:false};
+      if (hours !== state.gpuRunwayAlertHours) set({gpuRunwayAlertHours:hours}); else if (clearMigration) notify();
+    },
+    saveThreshold: hours => {
+      if (!validHours(hours)) return Promise.resolve(false);
+      const version = ++generation; pending++;
+      status = {message:'正在保存…', error:false}; set({gpuRunwayAlertHours:hours});
+      writes = writes.catch(() => {}).then(async () => {
+        try {
+          const response = await fetch('/api/settings', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gpuRunwayAlertHours:hours}),signal:AbortSignal.timeout(15000)});
+          const result = await response.json();
+          if (!response.ok || !validHours(result.settings?.gpuRunwayAlertHours)) throw new Error(result.error || '设置保存失败，请重试。');
+          knownThreshold = result.settings.gpuRunwayAlertHours;
+          if (version === generation) { status = {message:'已保存到看板', error:false}; set({gpuRunwayAlertHours:knownThreshold}); }
+          return true;
+        } catch (error) {
+          if (version === generation) { status = {message:error.message || '设置保存失败，请重试。', error:true}; set({gpuRunwayAlertHours:knownThreshold}); }
+          return false;
+        } finally { pending--; notify(); }
+      });
+      return writes;
+    }
   };
+})();
   window.BoardSettings = BoardSettings;
 
   const SUN_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.3M12 19.2v2.3M4.93 4.93l1.63 1.63M17.44 17.44l1.63 1.63M2.5 12h2.3M19.2 12h2.3M4.93 19.07l1.63-1.63M17.44 6.56l1.63-1.63"/></svg>';
   const MOON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6a8.5 8.5 0 1 0 10.6 10.6Z"/><path d="M17.5 4.5v2M16.5 5.5h2" stroke-width="1.6"/></svg>';
   const GEAR_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>';
+  const TOPO_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.2"/><circle cx="19" cy="6" r="2.2"/><circle cx="12" cy="18" r="2.2"/><path d="M7.2 6h9.6M6.3 7.8l4.4 8.2M17.7 7.8l-4.4 8.2"/></svg>';
   const sw = document.querySelector('#nav .theme-switch');
   if (sw) {
     const tools = document.createElement('div'); tools.id = 'nav-tools';
@@ -1829,7 +1939,10 @@ load().then(spy); setInterval(load, 20000); setInterval(() => { lastRev = ''; lo
     const setBtn = document.createElement('button'); setBtn.id = 'settings-toggle'; setBtn.type = 'button';
     setBtn.setAttribute('aria-expanded', 'false'); setBtn.setAttribute('aria-controls', 'settings-panel');
     setBtn.innerHTML = GEAR_SVG + '<span>设置</span>';
-    tools.append(nightBtn, setBtn); sw.after(tools); applyNight();
+    const topoLink = document.createElement('a'); topoLink.id = 'topo-open'; topoLink.href = '/topology/'; topoLink.target = '_blank'; topoLink.rel = 'noopener';
+    topoLink.innerHTML = TOPO_SVG + '<span>' + (document.documentElement.lang.startsWith('en') ? 'Topology' : '拓扑') + '</span>';
+    topoLink.title = document.documentElement.lang.startsWith('en') ? 'Open interactive system topology' : '打开交互式系统拓扑';
+    tools.append(nightBtn, setBtn, topoLink); sw.after(tools); applyNight();
 
     const en = () => document.documentElement.lang.startsWith('en');
     const tr = (zh, english) => en() ? english : zh;
@@ -1842,7 +1955,7 @@ load().then(spy); setInterval(load, 20000); setInterval(() => { lastRev = ''; lo
       const row = mk('div', 'settings-row'), info = mk('div', 'settings-row-info');
       info.append(mk('b', null, title), mk('span', null, desc));
       const label = mk('label', 'settings-switch'), inp = document.createElement('input'); inp.type = 'checkbox';
-      inp.checked = Boolean(settings[key]); inp.onchange = () => BoardSettings.set({[key]: inp.checked});
+      inp.checked = Boolean(BoardSettings.get()[key]); inp.onchange = () => BoardSettings.set({[key]: inp.checked});
       label.append(inp, document.createElement('i')); row.append(info, label); return {row, inp};
     };
     const rCards = makeRow(tr('显示「我们的卡在跑什么」', 'Show active GPU cards'), tr('实验用卡时开启，非用卡研究可关闭', 'Enabled by default; turn off for non-GPU workflows'), 'showGpuCards');
@@ -1851,14 +1964,15 @@ load().then(spy); setInterval(load, 20000); setInterval(() => { lastRev = ''; lo
     thInfo.append(mk('b', null, tr('自动补票触发阈值（小时）', 'Auto-replenish threshold (hours)')), mk('span', null, tr('低于阈值触发智能体推导、编写并验证待审实验，经人批准后排票', 'Signals agents to derive, code and verify candidate jobs for human approval')));
     const presets = mk('div', 'settings-presets');
     const num = document.createElement('input'); num.type = 'number'; num.min = '1'; num.max = '336'; num.step = '1';
-    const pBtns = [12, 24, 48, 72].map(h => { const b = mk('button', null, h + 'h'); b.type = 'button'; b.dataset.h = String(h); b.onclick = () => BoardSettings.set({gpuRunwayAlertHours: h}); return b; });
-    num.onchange = () => BoardSettings.set({gpuRunwayAlertHours: Math.max(1, Math.min(336, Math.round(+num.value || 24)))});
+    const pBtns = [12, 24, 48, 72].map(h => { const b = mk('button', null, h + 'h'); b.type = 'button'; b.dataset.h = String(h); b.onclick = () => BoardSettings.saveThreshold(h).then(ok => { if (ok) window.dispatchEvent(new CustomEvent('boardrefresh')); }); return b; });
+    num.onchange = () => BoardSettings.saveThreshold(Math.max(1, Math.min(336, Math.round(+num.value || 24)))).then(ok => { if (ok) window.dispatchEvent(new CustomEvent('boardrefresh')); });
     presets.append(...pBtns, num); thWrap.append(thInfo, presets);
     const foot = mk('div', 'settings-foot', tr('支持灵活扩展多智能体身份：Claude · Gemini · GPT', 'Extensible multi-agent roles: Claude · Gemini · GPT'));
-    panel.append(head, rCards.row, rTl.row, thWrap, foot);
+    const settingsStatus = mk('p', 'settings-status'); settingsStatus.setAttribute('role', 'status');
+    panel.append(head, rCards.row, rTl.row, thWrap, settingsStatus, foot);
     document.body.append(panel);
-    const sync = s => { rCards.inp.checked = s.showGpuCards; rTl.inp.checked = s.showGpuTimeline; num.value = String(s.gpuRunwayAlertHours); pBtns.forEach(b => b.classList.toggle('on', +b.dataset.h === s.gpuRunwayAlertHours)); };
-    sync(settings); BoardSettings.onChange(sync);
+    const sync = s => { rCards.inp.checked = s.showGpuCards; rTl.inp.checked = s.showGpuTimeline; num.value = String(s.gpuRunwayAlertHours); pBtns.forEach(b => b.classList.toggle('on', +b.dataset.h === s.gpuRunwayAlertHours)); const status = BoardSettings.status(); settingsStatus.textContent = status.message; settingsStatus.classList.toggle('is-error', status.error); };
+    sync(BoardSettings.get()); BoardSettings.onChange(sync);
     const setOpen = open => { panel.hidden = !open; setBtn.setAttribute('aria-expanded', String(open)); };
     setBtn.onclick = () => setOpen(panel.hidden); closeBtn.onclick = () => setOpen(false);
     document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !e.target.closest?.('#settings-toggle') && !e.target.closest?.('.resource-runway')) setOpen(false); });

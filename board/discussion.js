@@ -576,7 +576,9 @@ window.DiscussionRoom = (() => {
       pending.forEach(p => URL.revokeObjectURL(p.url)); pending = [], inputHeightPreference=null; showPending();
       if (!items.some(item => item.id === data.post.id)) items.push(data.post);
       lastRevision = '';reader?.sync(items);reader?.mark();render({forceBottom:true});
-      try { const board = await (await fetch('/api/board',{cache:'no-store'})).json(); if(submission.channel===BoardIdentity.channel)update((await (await fetch('/api/discussion')).json())); } catch (_) {}
+      // The board refresh already carries the discussion. One shared request
+      // updates both, while the optimistic message above remains visible.
+      window.dispatchEvent(new CustomEvent('boardrefresh'));
     } catch (error) { status(error.message || '连接遇到问题，草稿已保留。',true); }
     finally { sending = false; $('#room-submit').disabled = $('#room-text').disabled = $('#room-cancel').disabled = false; $('#room-text').focus({preventScroll:true}); }
   }

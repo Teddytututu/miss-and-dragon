@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Added deterministic human-cognition anchor tracking, rejection-rule feedback into `replenish_gate.py` and `collab_orchestrator.py`, and quiet 20-minute briefing slot packing (`board/cognitive_scheduler.py`).
+- Added the read-only five-layer interactive system topology view (`/topology/`, `/topology/api/live`) with hover/click relational highlighting (`1-Hop` and `Full Chain`), clickable upstream/downstream chips, and a sidebar shortcut.
+- Hardened single-lock deduplicated gzip storage (`board/storage.py`), descriptor-verified bounded caching (`board/file_cache.py`), persisted GPU runway threshold settings, and strict approved-only runway counting.
+- Removed 73 redundant legacy files (unused sprite atlases, old screenshots, one-off diagram build fonts/scripts, personal-only lint plugins, and zero-reference fragment docs) to keep the repository lean.
+
 ## 0.6.0
 
 - Rebuilt the board around one shared storage lock, a task registry and versioned delivery stages; a stage only opens once its upstream stages are accepted.

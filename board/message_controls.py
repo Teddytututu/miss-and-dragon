@@ -1,5 +1,6 @@
 """Append-only withdrawal markers and a content-free public message projection."""
 import copy
+from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
 from . import storage
@@ -12,16 +13,22 @@ def marker_path(root):
 def project_rows(rows, markers):
     """Saved copies follow source withdrawal; ordinary replies retain their own text."""
     marks = {row['message_id']: row for row in markers}
-    while True:
-        size = len(marks)
-        for row in rows:
-            reference = row.get('reference') or row.get('source') or {}
-            source = reference.get('message_id', reference.get('id')) if isinstance(reference, dict) else None
-            copied = row.get('channel') in {'files', 'library'} or isinstance(row.get('source'), dict)
-            if copied and row['id'] not in marks and source in marks:
-                marks[row['id']] = marks[source]
-        if len(marks) == size:
-            break
+    # Index copied-message edges once. Repeated full scans made a reverse-ordered
+    # chain of saved copies quadratic; the queue also terminates on copy cycles.
+    copies = defaultdict(list)
+    for row in rows:
+        reference = row.get('reference') or row.get('source') or {}
+        source = reference.get('message_id', reference.get('id')) if isinstance(reference, dict) else None
+        copied = row.get('channel') in {'files', 'library'} or isinstance(row.get('source'), dict)
+        if copied and source is not None:
+            copies[source].append(row['id'])
+    pending = deque(marks)
+    while pending:
+        source = pending.popleft()
+        for identifier in copies.get(source, ()):
+            if identifier not in marks:
+                marks[identifier] = marks[source]
+                pending.append(identifier)
     result = []
     for original in rows:
         row = copy.deepcopy(original)

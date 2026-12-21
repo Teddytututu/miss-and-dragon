@@ -44,7 +44,7 @@ def authorize(value, actor, operation, role=None):
 
 
 def add(value, title, why, options, *, detail='', recommend=None, task=None, page=None, now=None, actor='Claude'):
-    """Claude 出一张。value 是 总览.json 的内容（调用方负责加锁写回）。"""
+    """Claude 出一张。value 是 overview.json 的内容（调用方负责加锁写回）。"""
     authorize(value, actor, 'add')
     title, why = str(title or '').strip(), str(why or '').strip()
     options = [str(o).strip() for o in options or [] if str(o).strip()]

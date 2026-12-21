@@ -110,6 +110,11 @@ def cmd_file(a):
                 raise ValueError('A card with this title already exists')
             links.insert(0, dict(title=a.title, path=a.path, cat=a.cat, archived=False,**({'under':a.under} if a.under else {}),**({'until':until} if until else {})))
         overview_update(a.data_dir, add)
+        try:
+            from board import cognitive_scheduler as _cog
+            _cog.enqueue_delta(a.data_dir, path=a.path, title=a.title)
+        except Exception:
+            pass
         return dict(added=a.title, cat=a.cat)
     if a.op=='edit':
         def change(value):

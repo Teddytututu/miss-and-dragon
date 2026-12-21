@@ -13,7 +13,7 @@ const assets=fs.existsSync(path.join(__dirname,'../board/discussion.css'))?path.
 let browser;
 before(async()=>{
   if(skipReason)return;
-  try{browser=await chromium.launch({headless:true});}
+  try{browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE?{executablePath:process.env.BROWSER_EXECUTABLE}:{})});}
   catch(error){
     if(!/^browserType\.launch: Executable doesn't exist at [^\r\n]+/.test(error.message))throw error;
     skipReason='Optional browser tests: install the Chromium browser (npx playwright install chromium).';

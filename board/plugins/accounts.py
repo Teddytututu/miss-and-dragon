@@ -121,6 +121,8 @@ class Store:
             if uid in cfg['accounts']:
                 raise Rejected('账户已存在。', 409)
             cfg['accounts'][uid] = dict(id=uid, display_name=display_name, password_hash='', session_version=0, avatar=None)
+            if 'roles' in cfg:
+                cfg['roles'][uid] = 'guest'
         self.update(change)
 
     def set_password(self, uid, password):
