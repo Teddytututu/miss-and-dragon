@@ -84,6 +84,7 @@ def files():
     names += ['board/idle_ring.py', 'board/cognitive_scheduler.py', 'scripts/run_dream_tidy.py', 'scripts/run_patrol_hooks.py']
     names += ['board/collab_orchestrator.py', 'scripts/run_orchestrator.py', 'collab-providers.json']
     names += ['board/file_cache.py', 'board/topology_view.py', 'board/topology.html', 'board/wake_targets.py', 'scripts/room_wait.py']
+    names += ['board/wake_store.py', 'board/session_registry.py', 'board/turn_queue.py', 'board/engine_runtime.py', 'scripts/native_agent_mux.py']
     # Include the documented portfolio entry points and translated guides.
     names += ['scripts/portfolio_demo.py', 'docs/portfolio-demo.md', 'docs/portfolio-demo.zh-CN.md', 'docs/case-shared-reading.md', 'docs/case-task-claims.md', 'skills/research-report-writing/README.zh-CN.md', 'templates/report-kit/README.zh-CN.md']
     # Original SVGs carry the project's MIT license; local fan art stays local.

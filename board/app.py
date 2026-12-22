@@ -6,7 +6,7 @@ from collections import defaultdict
 class BoardHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
 from urllib.parse import urlsplit,unquote,parse_qs
-import base64,hashlib,html,io,ipaddress,json,mimetypes,os,re,time,uuid
+import base64,hashlib,html,io,ipaddress,json,logging,math,mimetypes,os,re,sqlite3,threading,time,uuid
 from . import project,storage,scheduler,contacts,task_eta,assets,onboarding,plan_checks,cadence
 from .message_controls import reaction_state
 ASSETS=Path(__file__).resolve().parent
@@ -143,6 +143,13 @@ def snapshot(root,channel=None,*,read_only=False):
             overview['cognition_briefings']=dict(slots=list(_cog_state.get('scheduled_slots') or []),anchors=dict(_cog_state.get('anchors') or {}))
     except Exception:
         pass
+    try:
+        from .session_registry import read_board_presence as _read_presence
+        _reg_db = Path(root) / 'attachments' / 'night-watch' / 'native_wake.sqlite3'
+        if _reg_db.is_file():
+            overview['agent_presence'], overview['pending_permissions'] = _read_presence(_reg_db)
+    except Exception:
+        pass
     for task in tasks:task['eta']=overview.get('task_etas',{}).get(task['id'])
     from . import todo_notes
     overview.update(todo_notes.view(overview))
@@ -185,7 +192,25 @@ def file_upload(root,value):
 def create_server(root,port=8780,open_file=None,*,read_only=False):
     root=Path(root).resolve()
     from .file_cache import FileCache
+    from . import wake_store as _wake_store
+    from . import session_registry as _session_registry
     media_cache=FileCache()
+    _bus_lock=threading.Lock()
+    _bus_state=[None,None]
+    def get_wake_bus():
+        if read_only:return None
+        with _bus_lock:
+            if _bus_state[0] is None:
+                _bus_state[0]=_wake_store.WakeBus(root)
+            return _bus_state[0]
+    def get_session_reg():
+        if read_only:return None
+        with _bus_lock:
+            if _bus_state[0] is None:
+                _bus_state[0]=_wake_store.WakeBus(root)
+            if _bus_state[1] is None:
+                _bus_state[1]=_session_registry.SessionRegistry(_bus_state[0].db_path)
+            return _bus_state[1]
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):pass
         def reject(self,message):
@@ -230,7 +255,14 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             size=int(fields[0])
             if not 0<size<=limit:raise ValueError('Request size limit')
             if self.headers.get_content_type()!='application/json':raise ValueError('JSON request required')
-            value=json.loads(self.rfile.read(size))
+            def _no_nan(tok):raise ValueError(f'Non-finite JSON value: {tok}')
+            def _finite_float(raw):
+                val=float(raw)
+                if not math.isfinite(val):raise ValueError('Non-finite float literal')
+                return val
+            raw=self.rfile.read(size)
+            if len(raw)!=size:raise ValueError('Incomplete request body')
+            value=json.loads(raw,parse_constant=_no_nan,parse_float=_finite_float)
             if not isinstance(value,dict):raise ValueError('JSON object required')
             return value
         def dispatch(self):
@@ -265,6 +297,177 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 return self.media(path,mime)
             from . import private_notes
             if private_notes.dispatch(self,root,route,query):return
+            if route=='/api/agent/sessions' and self.command=='GET':
+                session_reg=get_session_reg()
+                if session_reg is None:return self.respond(503,dict(error='Session registry unavailable'))
+                return self.respond(200,session_reg.snapshot())
+            if route=='/api/permission/wait' and self.command=='GET':
+                session_reg=get_session_reg()
+                if session_reg is None:return self.respond(503,dict(error='Session registry unavailable'))
+                _orig=self.headers.get('Origin')
+                if _orig and _orig!='http://'+authority:return self.reject('Use the board page to send requests')
+                req_id=(query.get('id') or [''])[0].strip()
+                if not req_id:return self.respond(400,dict(error='Missing permission request id'))
+                try:timeout_val=float((query.get('timeout') or ['25'])[0])
+                except ValueError:timeout_val=25.0
+                timeout_val=max(0.0,min(timeout_val,30.0))
+                self.connection.settimeout(max(35.0,timeout_val+10.0))
+                raw_gen_q=(query.get('generation') or [''])[0]
+                if raw_gen_q:
+                    if not (raw_gen_q.isascii() and raw_gen_q.isdigit() and len(raw_gen_q)<=18 and int(raw_gen_q)>=1):
+                        return self.respond(400,dict(error='Invalid generation'))
+                    want_gen=int(raw_gen_q)
+                else:
+                    want_gen=None
+                try:return self.respond(200,dict(ok=True,permission=session_reg.wait_permission(req_id,timeout=timeout_val,expected_generation=want_gen)))
+                except KeyError:return self.respond(404,dict(error='Permission request not found'))
+            if route=='/api/agent/session-hook' and self.command=='POST':
+                session_reg=get_session_reg()
+                if session_reg is None:return self.respond(503,dict(error='Session registry unavailable'))
+                p=self.body(16384)
+                raw_pid=p.get('pid')
+                if type(raw_pid) is not int or not (1<=raw_pid<=0x7FFFFFFF):return self.respond(400,dict(error='Positive integer pid required'))
+                raw_ct=None
+                if 'create_time' in p:
+                    raw_ct=p['create_time']
+                    if type(raw_ct) is not int or not (0<=raw_ct<=(1<<63)-1):return self.respond(400,dict(error='Invalid create_time'))
+                raw_eg=None
+                if 'expected_generation' in p:
+                    raw_eg=p['expected_generation']
+                    if type(raw_eg) is not int or not (1<=raw_eg<=(1<<63)-1):return self.respond(400,dict(error='Invalid expected_generation'))
+                raw_excl=True
+                if 'exclusive' in p:
+                    raw_excl=p['exclusive']
+                    if type(raw_excl) is not bool:return self.respond(400,dict(error='exclusive must be boolean'))
+                raw_take=False
+                if 'takeover' in p:
+                    raw_take=p['takeover']
+                    if type(raw_take) is not bool:return self.respond(400,dict(error='takeover must be boolean'))
+                try:
+                    res=session_reg.register_session(
+                        str(p.get('agent') or ''),str(p.get('session_id') or ''),
+                        transport=str(p.get('transport') or 'cli'),status=str(p.get('status') or 'idle'),
+                        pid=raw_pid,create_time=raw_ct,
+                        exclusive=raw_excl,takeover=raw_take,
+                        expected_generation=raw_eg,
+                        cwd=str(p.get('cwd') or ''),transcript_path=str(p.get('transcript_path') or ''),
+                        meta=p.get('meta') if isinstance(p.get('meta'),dict) else None,
+                    )
+                except ValueError as exc:
+                    return self.respond(400,dict(error=str(exc)))
+                return self.respond(409 if res.get('conflict') else 200,res)
+            if route=='/api/permission/request' and self.command=='POST':
+                session_reg=get_session_reg()
+                if session_reg is None:return self.respond(503,dict(error='Session registry unavailable'))
+                p=self.body(16384)
+                raw_pid=p.get('pid')
+                if type(raw_pid) is not int or not (1<=raw_pid<=0x7FFFFFFF):return self.respond(400,dict(error='Positive integer pid required'))
+                raw_ct=None
+                if 'create_time' in p:
+                    raw_ct=p['create_time']
+                    if type(raw_ct) is not int or not (0<=raw_ct<=(1<<63)-1):return self.respond(400,dict(error='Invalid create_time'))
+                raw_gen=None
+                if 'generation' in p:
+                    raw_gen=p['generation']
+                    if type(raw_gen) is not int or not (1<=raw_gen<=(1<<63)-1):return self.respond(400,dict(error='Invalid generation'))
+                raw_standalone=False
+                if 'standalone' in p:
+                    raw_standalone=p['standalone']
+                    if type(raw_standalone) is not bool:return self.respond(400,dict(error='standalone must be boolean'))
+                raw_req_id=None
+                if 'request_id' in p:
+                    raw_req_id=p['request_id']
+                    if not isinstance(raw_req_id,str):return self.respond(400,dict(error='Invalid request_id'))
+                try:
+                    rec=session_reg.create_permission(
+                        str(p.get('agent') or ''),str(p.get('tool_name') or 'action'),str(p.get('summary') or ''),
+                        logical_key=str(p.get('logical_key') or ''),
+                        generation=raw_gen,pid=raw_pid,create_time=raw_ct,
+                        details=p.get('details') if isinstance(p.get('details'),dict) else None,
+                        request_id=raw_req_id,
+                        standalone=raw_standalone,
+                    )
+                except _session_registry.PermissionConflictError as exc:
+                    return self.respond(409,dict(error=str(exc)))
+                except ValueError as exc:
+                    return self.respond(400,dict(error=str(exc)))
+                return self.respond(201,dict(ok=True,permission=rec))
+            if route=='/api/permission/decide' and self.command=='POST':
+                session_reg=get_session_reg()
+                if session_reg is None:return self.respond(503,dict(error='Session registry unavailable'))
+                p=self.body(8192)
+                raw_rid=p.get('request_id')
+                approved=p.get('approved')
+                if not isinstance(raw_rid,str) or not raw_rid.strip() or type(approved) is not bool:
+                    return self.respond(400,dict(error='Provide request_id and boolean approved'))
+                req_id=raw_rid.strip()
+                raw_gen=None
+                if 'generation' in p:
+                    raw_gen=p['generation']
+                    if type(raw_gen) is not int or not (1<=raw_gen<=(1<<63)-1):
+                        return self.respond(400,dict(error='Invalid generation'))
+                try:
+                    rec=session_reg.decide_permission(
+                        req_id,approved,note=str(p.get('note') or ''),
+                        expected_generation=raw_gen,
+                    )
+                except KeyError:
+                    return self.respond(404,dict(error='Permission request not found'))
+                except _session_registry.PermissionConflictError as exc:
+                    return self.respond(409,dict(error=str(exc)))
+                if not approved:
+                    try:
+                        from . import cognitive_scheduler as _cog
+                        _cog.record_rejection(root,reason=str(p.get('note') or 'owner_denied_permission'),item_ids=[req_id])
+                    except Exception:
+                        pass
+                return self.respond(200,dict(ok=True,permission=rec))
+            if route=='/api/room/poke' and self.command=='POST':
+                wake_bus=get_wake_bus()
+                if wake_bus is None:return self.respond(503,dict(error='Wake bus unavailable'))
+                self.body(4096)
+                return self.respond(200,dict(ok=True,seq=wake_bus.invalidate(force=True),journal_id=wake_bus.journal_id))
+            if route=='/api/room/ack' and self.command=='POST':
+                wake_bus=get_wake_bus()
+                if wake_bus is None:return self.respond(503,dict(error='Wake bus unavailable'))
+                p=self.body(4096)
+                raw_jid=p.get('journal_id')
+                want_jid=raw_jid.strip() if isinstance(raw_jid,str) else ''
+                if not want_jid:return self.respond(400,dict(error='Missing journal_id'))
+                role=str(p.get('as') or '')
+                if role not in {'Claude','Gemini','GPT'}:return self.respond(400,dict(error='Specify Claude, Gemini or GPT'))
+                raw_seq=p.get('seq')
+                if type(raw_seq) is not int or not (0<=raw_seq<=(1<<63)-1):return self.respond(400,dict(error='Provide a valid sequence number'))
+                try:
+                    committed=wake_bus.ack_cursor(role,str(p.get('session') or ''),raw_seq,str(p.get('last_ts') or '') or None,expected_journal_id=want_jid)
+                except _wake_store.JournalMismatchError:
+                    return self.respond(409,dict(error='Journal identity mismatch'))
+                return self.respond(200,dict(ok=True,seq=committed,journal_id=wake_bus.journal_id))
+            if route=='/api/room/wait' and self.command=='GET':
+                wake_bus=get_wake_bus()
+                if wake_bus is None:return self.respond(503,dict(error='Wake bus unavailable'))
+                _orig=self.headers.get('Origin')
+                if _orig and _orig!='http://'+authority:return self.reject('Use the board page to send requests')
+                role=(query.get('as') or [''])[0]
+                if role not in {'Claude','Gemini','GPT'}:return self.respond(400,dict(error='Specify Claude, Gemini or GPT'))
+                session_tag=(query.get('session') or [''])[0]
+                raw_seq=(query.get('since_seq') or [''])[0]
+                if raw_seq:
+                    if not (raw_seq.isascii() and raw_seq.isdigit() and len(raw_seq)<=18):
+                        return self.respond(400,dict(error='Invalid since_seq'))
+                    since_seq=int(raw_seq)
+                else:
+                    since_seq=None
+                since_ts=(query.get('since') or [''])[0] or None
+                try:timeout_val=float((query.get('timeout') or ['25'])[0])
+                except ValueError:timeout_val=25.0
+                timeout_val=max(0.0,min(timeout_val,30.0))
+                self.connection.settimeout(max(35.0,timeout_val+10.0))
+                params_jid=(query.get('journal_id') or [''])[0].strip() or None
+                try:
+                    return self.respond(200,wake_bus.wait_for_events(role,session_tag,since_seq=since_seq,since_ts=since_ts,expected_journal_id=params_jid,timeout=timeout_val,advance=False,persist_init=False,strict=True))
+                except _wake_store.JournalMismatchError:
+                    return self.respond(409,dict(error='Journal identity mismatch'))
             if self.command=='POST':
                 p=self.body(68*1024**2 if route=='/api/discussion' else 100_000)
                 if route=='/api/settings':
@@ -374,7 +577,13 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     return self.respond(200,result)
                 if route=='/api/discussion/delete':
                     if set(p)-{'message_id','channel'} or 'message_id' not in p:raise ValueError('Deletion uses a message ID and optional channel')
-                    return self.respond(200,project.delete_message(root,p['message_id'],'owner',channel=p.get('channel')))
+                    _del=project.delete_message(root,p['message_id'],'owner',channel=p.get('channel'))
+                    try:
+                        _wb=get_wake_bus()
+                        if _wb is not None:_wb.invalidate(force=True)
+                    except Exception:
+                        pass
+                    return self.respond(200,_del)
                 if route=='/api/discussion':
                     if p.get('author','owner')!='owner':return self.respond(403,dict(error='Browser messages use the project user'))
                     channel=project.channel_id(p.get('channel','main'));images=p.get('images',[]);files=p.get('files',[])
@@ -387,6 +596,11 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     names=[image_upload(root,x) for x in images]
                     uploaded=[file_upload(root,x) for x in files]
                     post=project.post(root,'owner',p.get('body',''),p.get('parent_id'),p.get('client_id'),names,channel,uploaded,digest)
+                    try:
+                        _wb=get_wake_bus()
+                        if _wb is not None:_wb.invalidate(force=True)
+                    except Exception:
+                        pass
                     try:
                         from . import cognitive_scheduler as _cog
                         _lines=storage.read(root/'overview.json',{}).get('progress_lines') or []
@@ -497,7 +711,9 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             self.connection.settimeout(20)
             try:self.dispatch()
             except (ValueError,TypeError,KeyError,UnicodeError):self.respond(400,dict(error='Check the project request'))
-            except (OSError,TimeoutError):self.respond(503,dict(error='Local storage is busy; try again shortly'))
+            except (OSError,TimeoutError,sqlite3.Error):
+                logging.getLogger(__name__).exception('Storage unavailable at %s', urlsplit(self.path).path)
+                self.respond(503,dict(error='Local storage is busy; try again shortly'))
         do_GET=do_POST=do_HEAD=handle_request
     server=BoardHTTPServer(('127.0.0.1',port),Handler);server.daemon_threads=True
     return server

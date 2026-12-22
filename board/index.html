@@ -1020,6 +1020,20 @@ html.theme-pink .cog-toggle-btn{border-color:#efc0d3;color:#b4306a}
 .cog-ack-btn{font:600 12px/1.3 var(--body-font);padding:4px 12px;border-radius:999px;border:1px solid var(--blue,#2459c4);background:var(--card,#fff);color:var(--blue,#2459c4);cursor:pointer;margin-left:auto}
 html.theme-pink .cog-ack-btn{border-color:#c2386f;color:#c2386f}
 .cog-ack-btn:disabled{opacity:.55;cursor:not-allowed}
+.agent-presence-bar{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:8px;vertical-align:middle}
+.agent-presence-pill{font-size:11px;line-height:1.2;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.agent-presence-pill.is-running,.agent-presence-pill.is-active{color:var(--accent);border-color:var(--accent)}
+.agent-presence-pill.is-waiting{color:var(--blue);border-color:var(--blue)}
+.perm-holds{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.perm-holds[hidden]{display:none}
+.perm-hold-card{border:1px solid var(--accent);border-radius:10px;padding:10px 12px;background:var(--card);display:flex;flex-direction:column;gap:6px}
+.perm-hold-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.perm-hold-title{font-weight:600;color:var(--ink);font-size:14px}
+.perm-hold-tool{font-size:12px;color:var(--muted)}
+.perm-hold-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.perm-hold-note{flex:1 1 180px;border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;background:var(--card);color:var(--ink)}
+.perm-hold-btn{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;background:var(--card);color:var(--ink)}
+.perm-hold-btn.is-approve{background:var(--accent);border-color:var(--accent);color:var(--card);font-weight:600}
 </style>
 <script>addEventListener('DOMContentLoaded',()=>{const tag=()=>{const fs=document.querySelectorAll('.room-compose');const n=window.BoardIdentity&&BoardIdentity.name?BoardIdentity.name('owner'):'';if(fs.length&&n&&n!=='owner'){fs.forEach(f=>f.setAttribute('data-composer-name',n));return true}return false};if(!tag()){let k=0;const i=setInterval(()=>{if(tag()||++k>40)clearInterval(i)},250)}const d=document.getElementById('quota-fold');if(!d)return;try{d.open=localStorage.getItem('quota-fold')==='1'}catch(_){}d.addEventListener('toggle',()=>{try{localStorage.setItem('quota-fold',d.open?'1':'0')}catch(_){}})});</script>
 <link rel="stylesheet" href="/room-collection.css">
@@ -1054,7 +1068,7 @@ html.theme-pink .cog-ack-btn{border-color:#c2386f;color:#c2386f}
   <header class="hero" id="hero"><div class="hero-hi" id="hero-hi">owner，你好呀</div><div class="hero-sub" id="hero-sub"></div><div class="hero-deco theme-only" aria-hidden="true">✦ ✿ ♡</div></header>
 <section id="agent-panel" aria-labelledby="quota-title"><details id="quota-fold"><summary><h2 id="quota-title">协作额度</h2></summary><div id="quota-body" class="quota-grid" aria-live="polite"></div></details></section>
 
-  <section id="todo"><h2>需要你做的</h2><div class="card" id="todo-list"></div></section>
+  <section id="todo"><h2>需要你做的</h2><div id="perm-holds" class="perm-holds" hidden></div><div class="card" id="todo-list"></div></section>
   <section id="plan"><h2>你的安排</h2><div id="plan-body"></div></section>
   <section id="progress"><h2>主要项目</h2><div class="card" id="lines"></div><div id="runs"></div></section>
   <section id="tree"><h2>结果</h2><div id="tree-body"></div></section>
@@ -1065,7 +1079,7 @@ html.theme-pink .cog-ack-btn{border-color:#c2386f;color:#c2386f}
     <div class="room-shell">
     <header class="room-header">
       <div class="room-members"><span class="room-avatar owner">T</span><span class="room-avatar claude">C</span><span class="room-avatar gpt">G</span></div>
-      <div class="room-heading"><strong>讨论室</strong><span>owner · Claude · GPT</span></div>
+      <div class="room-heading"><strong>讨论室</strong><span>owner · Claude · GPT</span><span id="agent-presence-bar" class="agent-presence-bar" aria-live="polite"></span></div>
       <span class="room-header-label">3 位成员</span>
     </header>
     <div class="room-log-wrap">
@@ -1117,6 +1131,48 @@ function whenClass(w) {  // urgency pill: today/overdue -> urgent, within 3 days
   const m = w.match(/(\d{1,2})-(\d{1,2})/); if (!m) return 'w-later';
   const now = new Date(), d = new Date(now.getFullYear(), +m[1] - 1, +m[2]), days = Math.floor((d - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
   return days <= 0 ? 'w-urgent' : days <= 3 ? 'w-soon' : 'w-later';
+}
+const PRESENCE_LABELS = {running: '思考中', active: '在线', waiting: '守候中', idle: '待命'};
+function renderAgentPresence(presence) {
+  const bar = $('#agent-presence-bar');
+  if (!bar) return;
+  bar.replaceChildren();
+  if (!presence || typeof presence !== 'object') return;
+  for (const [role, info] of Object.entries(presence)) {
+    const st = info && PRESENCE_LABELS[info.status] ? info.status : 'offline';
+    if (st === 'offline') continue;
+    bar.append(el('span', 'agent-presence-pill is-' + st, role + ' · ' + PRESENCE_LABELS[st]));
+  }
+}
+function renderPermissionHolds(holds) {
+  const box = $('#perm-holds');
+  if (!box) return;
+  box.replaceChildren();
+  const rows = Array.isArray(holds) ? holds : [];
+  box.hidden = !rows.length;
+  for (const h of rows) {
+    const card = el('div', 'perm-hold-card');
+    const top = el('div', 'perm-hold-top');
+    top.append(el('span', 'perm-hold-title', (h.agent || 'Agent') + ' 请求确认：' + stripIds(h.summary || h.tool_name || '运行中操作')), el('span', 'perm-hold-tool', h.tool_name || ''));
+    const actions = el('div', 'perm-hold-actions');
+    const note = document.createElement('input');
+    note.type = 'text'; note.className = 'perm-hold-note'; note.placeholder = '备注或拦截原因（可选）';
+    const send = async (approved, btn) => {
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/permission/decide', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({request_id: h.request_id, approved, note: note.value.trim(), generation: h.generation}),
+        });
+        if (res.ok) { lastRev = ''; load(); } else { btn.disabled = false; }
+      } catch (_) { btn.disabled = false; }
+    };
+    const okBtn = el('button', 'perm-hold-btn is-approve', '批准继续'); okBtn.type = 'button'; okBtn.addEventListener('click', () => send(true, okBtn));
+    const noBtn = el('button', 'perm-hold-btn', '拦截打回'); noBtn.type = 'button'; noBtn.addEventListener('click', () => send(false, noBtn));
+    actions.append(note, noBtn, okBtn);
+    card.append(top, actions);
+    box.append(card);
+  }
 }
 function renderTodo(todo,done=[]) {
   if(window.TodoNotes)return TodoNotes.render(todo,done,{whenClass,linkOrText,refresh:load});
@@ -1886,7 +1942,7 @@ async function load() {
     const o = d.overview || {}; window.BoardSettings?.applyServer(o.settings, settingsGeneration);
     window.dispatchEvent(new CustomEvent("overview",{detail:{overview:o,tasks:d.tasks||[]}}));
     BOARD = {tasks: d.tasks || [], names: taskNames(o.task_groups)};
-    renderTodo(o.todo || [],o.todo_done||[]); renderPlan(o.schedule || []);
+    if (typeof renderPermissionHolds === 'function') renderPermissionHolds(o.pending_permissions||[]); if (typeof renderAgentPresence === 'function') renderAgentPresence(o.agent_presence); renderTodo(o.todo || [],o.todo_done||[]); renderPlan(o.schedule || []);
     renderProgress(o); renderTree(o);
     renderTasks(o, d.tasks || []); renderFiles(o.links);
     DiscussionRoom.update(d.discussion); window.dockUnread && window.dockUnread((d.discussion || {}).items);

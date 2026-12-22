@@ -58,6 +58,14 @@ def emit(ok, command, result=None, error=None):
     return 0 if ok else 1
 
 
+def _poke_local():
+    try:
+        from board.wake_store import poke_board
+        poke_board(int(os.environ.get('BOARD_PORT', '8780')))
+    except Exception:
+        pass
+
+
 def run_script(name, argv):
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
     done = subprocess.run([sys.executable, str(ROOT / 'scripts' / name), *argv], cwd=ROOT, env=env,
@@ -247,7 +255,10 @@ def main(argv=None):
             return emit(True,name,dict(status=status,inbox=inbox,questions=questions) if actionable else dict(nothing_to_do=True,schedule_completion=status['schedule_completion'],process_checks=status['process_checks']))
         if a.command=='react-owed':return emit(True,name,agent_tools.react_owed(a.data_dir,a.who))
         if a.command=='efficiency':return emit(True,name,agent_tools.efficiency(a.data_dir,a.who))
-        if a.command=='answer':return emit(True,name,agent_tools.answer(a.data_dir,a.who,a.identifier,a.body))
+        if a.command=='answer':
+            _ans=agent_tools.answer(a.data_dir,a.who,a.identifier,a.body)
+            _poke_local()
+            return emit(True,name,_ans)
         if a.command=='decide':return emit(True,name,agent_tools.decide(a.data_dir,a.who,a.task,a.body,a.why))
         if a.command=='veto':return emit(True,name,agent_tools.veto(a.data_dir,a.who,a.identifier,a.body))
         if a.command=='info':return emit(True,name,agent_tools.answer(a.data_dir,a.who,a.identifier,a.text) if a.identifier else agent_tools.info(a.data_dir,a.who,a.text))
@@ -265,8 +276,14 @@ def main(argv=None):
             return emit(True, name, cmd_status(a))
         if a.command == 'check':
             return emit(True, name, lifecycle.check(a.data_dir, owner=a.who))
-        if a.command=='ask':return emit(True,name,agent_tools.ask(a.data_dir,a.who,a.title,a.body,a.kind,a.option,a.lean))
-        if a.command=='note':return emit(True,name,exchange.write(a.data_dir,a.who,a.title,a.body))
+        if a.command=='ask':
+            _res=agent_tools.ask(a.data_dir,a.who,a.title,a.body,a.kind,a.option,a.lean)
+            _poke_local()
+            return emit(True,name,_res)
+        if a.command=='note':
+            _res=exchange.write(a.data_dir,a.who,a.title,a.body)
+            _poke_local()
+            return emit(True,name,_res)
         if a.command == 'mood':
             return emit(True, name, stability.set_mood(a.data_dir, a.who, a.mood, a.note))
         if a.command == 'file':
