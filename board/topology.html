@@ -477,9 +477,9 @@
       src: 'overview.json["tree_archive"]', lock: 'Populated via approved weekly dream_tidy cards.' },
 
     // L4
-    { id: 'ops_patrol', lane: 'L4', x: 26,  y: 444, w: 174, h: 76, st: 'ok', badge: 'Hook', title: 'run_patrol_hooks.py', sub: 'Inbox cursor · Runway check',
-      mech: 'Polls new owner replies via inbox_cursor (with first-run bootstrap), evaluates approved runway via replenish_gate, and triggers cognition slot packing.',
-      src: 'scripts/run_patrol_hooks.py · board/inbox_cursor.py', lock: 'Deduplicates identical low-runway alerts within 30 minutes.' },
+    { id: 'ops_patrol', lane: 'L4', x: 26,  y: 444, w: 174, h: 76, st: 'ok', badge: 'Wake', title: 'patrol + room_wait', sub: '5s auto-wake · Runway',
+      mech: 'Two zero-token loops: scripts/room_wait.py wakes host agent sessions within ~5 seconds on @mentions, replies, or exchange notes (supports --session per window); scripts/run_patrol_hooks.py checks approved runway and packs cognition slots.',
+      src: 'scripts/room_wait.py · board/wake_targets.py · scripts/run_patrol_hooks.py', lock: 'Independent cursors per role/session; deduplicates identical low-runway alerts within 30 minutes.' },
     { id: 'ops_gate', lane: 'L4', x: 214, y: 444, w: 174, h: 76, st: 'ok', badge: 'Gate', title: 'replenish_gate.py', sub: 'Dual counter · Hygiene rules',
       mech: 'Requires approved pending hours < threshold AND pending review notes < 4, auto_gpu project match, approved citations, dry-run pass, and no archive/rejection hit.',
       src: 'board/replenish_gate.py', lock: 'Pure deterministic validation; zero side effects.' },

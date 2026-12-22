@@ -54,6 +54,10 @@ Follow `docs/agent-schedules.md`. Report observed remaining quota, reset hours a
 
 The service binds only to 127.0.0.1. Project settings live in 项目; wide and narrow desktop windows share the responsive interface. Ask whether the user wants login startup and an optional watchdog; install only the selected option with `scripts/install-startup.ps1 -Install` and optionally `-Watchdog`. Keep operating-system settings unchanged during ordinary setup. Git repository creation and remote pushes belong to the user.
 
+## Instant discussion-room auto-wake / 讨论室零额度即时叫醒
+
+At session start and after every reply, keep a background waiter running: `python scripts/room_wait.py --data-dir data --as Claude` (add `--session <tag>` when running multiple parallel windows so cursors stay independent). It polls room mentions, replies, exchange notes, and night-watch alarms every 5s with zero token cost and exits `0` to wake your session immediately. Re-arm it after replying.
+
 ## Verification / 验证
 
 Before committing, run `python scripts/check_eol.py` to compare staged line endings with HEAD.

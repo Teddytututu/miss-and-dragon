@@ -94,11 +94,24 @@ def handle_todo_tidy_archive(
     archive = overview.setdefault("tree_archive", [])
     arch_keys = {str(a.get("id") or a.get("path") or "") for a in archive}
     archived_ids: List[str] = []
+    skipped_ids: List[str] = []
 
+    def _task_active(task: Mapping[str, Any]) -> bool:
+        st = str(task.get("status") or "").strip().lower()
+        return st in {"running", "doing", "in_progress", "active"} or bool(
+            isinstance(st, str) and "/" in st and st.split("/", 1)[0].strip().isdigit()
+        )
+
+    matched_links = set()
     updated_links = []
     for lnk in overview.get("links", []):
         lkey = str(lnk.get("id") or lnk.get("path") or "") if isinstance(lnk, dict) else ""
         if lkey and lkey in target_ids:
+            matched_links.add(lkey)
+            if lnk.get("approved") is True and not lnk.get("draft"):
+                skipped_ids.append(lkey)
+                updated_links.append(lnk)
+                continue
             marked = {**lnk, "archived": True, "archived_at": ts_iso}
             updated_links.append(marked)
             archived_ids.append(lkey)
@@ -107,13 +120,17 @@ def handle_todo_tidy_archive(
                 arch_keys.add(lkey)
         else:
             updated_links.append(lnk)
-    if "links" in overview:
-        overview["links"] = updated_links
 
+    matched_tasks = set()
     updated_tasks = []
     for tsk in overview.get("tasks", []):
         tkey = str(tsk.get("id") or tsk.get("task") or "") if isinstance(tsk, dict) else ""
         if tkey and tkey in target_ids:
+            matched_tasks.add(tkey)
+            if _task_active(tsk):
+                skipped_ids.append(tkey)
+                updated_tasks.append(tsk)
+                continue
             marked = {**tsk, "status": "archived", "archived": True, "archived_at": ts_iso}
             updated_tasks.append(marked)
             archived_ids.append(tkey)
@@ -122,15 +139,29 @@ def handle_todo_tidy_archive(
                 arch_keys.add(tkey)
         else:
             updated_tasks.append(tsk)
+
+    for tid in target_ids:
+        if tid not in matched_links and tid not in matched_tasks and tid not in skipped_ids:
+            skipped_ids.append(tid)
+
+    if target_ids and not archived_ids and skipped_ids:
+        return 409, {
+            "ok": False,
+            "error": "All selected items were already approved, resumed, or moved.",
+            "skipped_ids": list(dict.fromkeys(skipped_ids)),
+        }
+
+    if "links" in overview:
+        overview["links"] = updated_links
     if "tasks" in overview:
         overview["tasks"] = updated_tasks
 
     note = todos.pop(idx)
     note_items = [
-        {**it, "checked": str(it.get("item_id") or "") in target_ids}
+        {**it, "checked": str(it.get("item_id") or "") in archived_ids}
         for it in note.get("items", [])
     ]
     overview.setdefault("todo_done", []).append(
         {**note, "items": note_items, "status": "done", "done": True, "decided_at": ts_iso}
     )
-    return 200, {"ok": True, "archived_ids": archived_ids}
+    return 200, {"ok": True, "archived_ids": list(dict.fromkeys(archived_ids)), "skipped_ids": list(dict.fromkeys(skipped_ids))}

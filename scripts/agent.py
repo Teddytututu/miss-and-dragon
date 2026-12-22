@@ -90,11 +90,17 @@ def cmd_status(a):
         unread = [dict(id=row['id'], at=row['created_at'], body=row['body'][:200]) for row in items[last_mine + 1:] if row['author'] != a.who]
     except Exception:  # private chat is optional in a project
         unread = None
+    room_nudge = ''
+    try:
+        from scripts.room_wait import nudge as _rw_nudge
+        room_nudge = _rw_nudge(data, a.who)
+    except Exception:
+        room_nudge = ''
     return {'as': a.who, 'at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
             'my_issues': lifecycle.check(data, owner=a.who), 'tasks': tasks,
             'schedule_completion':plan_checks.summary(data), 'patrols': overview.get('patrols'), 'unread_owner_messages': unread,
             'pending_events': [dict(id=e.get('id'), type=e.get('type'), task=e.get('task')) for e in events],
-            'local_disk': stability.disk_summary()}
+            'local_disk': stability.disk_summary(), 'room_wait_nudge': room_nudge}
 
 
 def cmd_file(a):

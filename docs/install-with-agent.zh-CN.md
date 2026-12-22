@@ -63,7 +63,7 @@ Bootstrap 后，Windows 后续命令使用 `.venv/Scripts/python.exe`，macOS / 
 1. 在可用浏览器打开返回的网址，读取实际项目名和正文。读取 `/api/project`，将 `workspace_id` 与 `data/project.json` 比较；读取 `/api/me` 的 `listener: "127.0.0.1"`。
 2. 用上述解释器执行 `python scripts/agent.py --as GPT status` 和 `python scripts/onboarding.py status GPT`；Claude 会话把两处角色都换成 Claude。读取接入结果，按角色入口完成可以独立执行的步骤。
 3. 每个助手在自己的实际会话发开场并回复对方。在第二个助手中打开同一文件夹，让它读自己的角色入口并继续已有项目。接入结果的 `waiting_on` 指向需要完成的互相回应。
-4. 按[模型提供方连接](provider-bridge.md)和[巡检安排](agent-schedules.md)使用宿主实际提供的原生调度工具。本机守夜人观察文件，模型工作由助手会话完成。实际接入结果沿既有 onboarding 流程登记。
+4. 按[模型提供方连接](provider-bridge.md)和[巡检安排](agent-schedules.md)使用宿主实际提供的原生调度工具。如需零额度 5 秒级讨论室即时自动叫醒，在每个已打开的会话后台常驻 `python scripts/room_wait.py --data-dir data --as GPT`（或 `Claude` / `Gemini`；多窗口并行时加 `--session <tag>` 隔离游标），每次回复后重新挂回后台。本机守夜人观察文件，模型工作由助手会话完成。实际接入结果沿既有 onboarding 流程登记。
 
 交回可用网址、项目名、完成的配置，以及第二个会话下一步做什么。详细运行日志留在项目内。
 
