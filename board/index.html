@@ -989,6 +989,37 @@ html.theme-default .proj-num{background:color-mix(in srgb,var(--blue) 13%,var(--
 #task-body .task-summary .n{font-size:15px;line-height:1.5;font-weight:600}
 #task-body .task-timing,#task-body .task-timing .tt-text{font-size:13.5px;color:var(--ink);opacity:.82}
 #task-body .task-detail{font-size:13.5px;line-height:1.65}
+
+/* Cognitive briefing slots projected into schedule (zero !important) */
+#plan .slot.cog-slot{border:1px dashed var(--line);border-radius:10px;padding:10px 10px 8px;margin:6px 0;background:color-mix(in srgb,var(--card,#fff) 92%,var(--blue,#2459c4) 4%);row-gap:6px}
+#plan .slot.cog-slot.is-due{border-color:#d99a4e;background:color-mix(in srgb,var(--card,#fff) 90%,#f59e0b 8%)}
+html.theme-pink #plan .slot.cog-slot{border-color:#efb8ce;background:color-mix(in srgb,var(--card,#fff) 92%,#f27aa8 5%)}
+html.theme-pink #plan .slot.cog-slot.is-due{border-color:#e09b4a;background:color-mix(in srgb,var(--card,#fff) 90%,#f59e0b 8%)}
+html.theme-default #plan .kind.k-汇报{--kc:#6a3fb5}
+html.theme-pink #plan .kind.k-汇报{background:#f1e8ff;color:#6a3fb5}
+.cog-head-wrap{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.cog-toggle-btn{font:600 12px/1.3 var(--body-font);padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--blue,#2459c4);cursor:pointer;white-space:nowrap}
+html.theme-pink .cog-toggle-btn{border-color:#efc0d3;color:#b4306a}
+.cog-slot-panel{grid-column:1 / -1;margin-top:6px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:8px}
+.cog-slot-panel[hidden]{display:none}
+.cog-recap{font-size:12.5px;line-height:1.5;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--card,#fff) 80%,var(--line) 20%);color:var(--muted)}
+.cog-delta-list{display:flex;flex-direction:column;gap:6px}
+.cog-delta-item{padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card,#fff);display:flex;flex-direction:column;gap:4px}
+.cog-delta-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cog-delta-title{font-size:13.5px;font-weight:600;color:var(--ink);flex:1;min-width:140px}
+.cog-kind-pill{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.cog-kind-pill.is-overturned{background:#fdecec;color:#a62626}
+.cog-kind-pill.is-confirmed{background:#e7f6ec;color:#1f6f47}
+.cog-kind-pill.is-decision{background:#fff4e5;color:#9a5b13}
+.cog-kind-pill.is-update{background:#eef3fc;color:#2459c4}
+.cog-delta-note{font-size:12.5px;line-height:1.5;color:var(--muted)}
+.cog-report-link{font-size:12px;font-weight:600;color:var(--blue,#2459c4);text-decoration:none;white-space:nowrap}
+.cog-report-link:hover{text-decoration:underline}
+.cog-slot-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cog-slot-err{font-size:12px;color:#b42318}
+.cog-ack-btn{font:600 12px/1.3 var(--body-font);padding:4px 12px;border-radius:999px;border:1px solid var(--blue,#2459c4);background:var(--card,#fff);color:var(--blue,#2459c4);cursor:pointer;margin-left:auto}
+html.theme-pink .cog-ack-btn{border-color:#c2386f;color:#c2386f}
+.cog-ack-btn:disabled{opacity:.55;cursor:not-allowed}
 </style>
 <script>addEventListener('DOMContentLoaded',()=>{const tag=()=>{const fs=document.querySelectorAll('.room-compose');const n=window.BoardIdentity&&BoardIdentity.name?BoardIdentity.name('owner'):'';if(fs.length&&n&&n!=='owner'){fs.forEach(f=>f.setAttribute('data-composer-name',n));return true}return false};if(!tag()){let k=0;const i=setInterval(()=>{if(tag()||++k>40)clearInterval(i)},250)}const d=document.getElementById('quota-fold');if(!d)return;try{d.open=localStorage.getItem('quota-fold')==='1'}catch(_){}d.addEventListener('toggle',()=>{try{localStorage.setItem('quota-fold',d.open?'1':'0')}catch(_){}})});</script>
 <link rel="stylesheet" href="/room-collection.css">
@@ -1104,7 +1135,79 @@ function renderTodo(todo,done=[]) {
 
 
 
+const COG_KIND_LABELS = {overturned: '推翻旧说', confirmed: '确认结论', decision: '待定拍板', update: '阶段进展'};
 function slotRow(s, isToday) {
+  if (s && s.is_cognition_slot) {
+    const r = el('div', 'slot cog-slot' + (s.due_now ? ' is-due' : ''));
+    const stateKey = 'cog-' + String(s.slot_id || s.time || '');
+    const wWrap = el('span', 'w cog-head-wrap');
+    wWrap.append(el('span', null, stripIds(s.what || '阶段汇报')));
+    const toggleBtn = el('button', 'cog-toggle-btn');
+    toggleBtn.type = 'button';
+    const panel = el('div', 'cog-slot-panel');
+    let isOpen = Boolean(openState.has(stateKey) ? openState.get(stateKey) : s.due_now);
+    const syncFold = () => {
+      panel.hidden = !isOpen;
+      toggleBtn.textContent = isOpen ? '收起汇报单' : '展开汇报单';
+      toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    };
+    toggleBtn.addEventListener('click', () => {
+      isOpen = !isOpen;
+      openState.set(stateKey, isOpen);
+      syncFold();
+    });
+    wWrap.append(toggleBtn);
+    r.append(el('span', 't', s.time || ''), wWrap, el('span', 'kind k-汇报', s.kind || '汇报'));
+    if (s.recap_line) panel.append(el('div', 'cog-recap', s.recap_line));
+    const list = el('div', 'cog-delta-list');
+    for (const it of (s.items || [])) {
+      const card = el('div', 'cog-delta-item');
+      const top = el('div', 'cog-delta-top');
+      const dkind = COG_KIND_LABELS[it.delta_kind] ? it.delta_kind : 'update';
+      top.append(el('span', 'cog-kind-pill is-' + dkind, COG_KIND_LABELS[dkind]));
+      top.append(el('span', 'cog-delta-title', stripIds(it.title || '阶段报告')));
+      if (it.reader_url) {
+        const a = el('a', 'cog-report-link', '查看报告 ↗');
+        a.href = it.reader_url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        top.append(a);
+      }
+      card.append(top);
+      if (it.change_note) card.append(el('div', 'cog-delta-note', it.change_note));
+      list.append(card);
+    }
+    panel.append(list);
+    const foot = el('div', 'cog-slot-foot');
+    const errNode = el('span', 'cog-slot-err');
+    errNode.hidden = true;
+    const ackBtn = el('button', 'cog-ack-btn', '已阅对齐');
+    ackBtn.type = 'button';
+    ackBtn.addEventListener('click', async () => {
+      ackBtn.disabled = true;
+      errNode.hidden = true;
+      try {
+        const resp = await fetch('/api/cognition/ack-slot', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({slot_id: s.slot_id}),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || '对齐失败，请重试');
+        openState.delete(stateKey);
+        if (typeof load === 'function') await load();
+      } catch (err) {
+        ackBtn.disabled = false;
+        errNode.textContent = err.message || '对齐失败，请重试';
+        errNode.hidden = false;
+      }
+    });
+    foot.append(errNode, ackBtn);
+    panel.append(foot);
+    syncFold();
+    r.append(panel);
+    return r;
+  }
   const r = el('div', 'slot' + (s.kind === '考试' ? ' exam' : ''));
   r.append(el('span', 't', s.time), el('span', 'w', s.what), el('span', 'kind k-' + s.kind, s.kind));
   if(window.PlanChecks)PlanChecks.attach(r,s);

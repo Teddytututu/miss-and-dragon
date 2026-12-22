@@ -129,6 +129,20 @@ def snapshot(root,channel=None,*,read_only=False):
             if url:row['reader_url']=url
     if not storage.read(root/'project.json',{}).get('onboarding_complete'):
         overview['todo']=[dict(what='告诉 Claude 你的研究问题和想要的成果',when='开始时',how='在讨论室告诉大小姐')] + [r for r in overview.get('todo',[]) if r.get('what') not in ['写下一句研究问题与希望得到的成果','告诉 Claude 你的研究问题和想要的成果']]
+    try:
+        from . import cognitive_scheduler as _cog
+        _cog_state=_cog.load_state(root)
+        if _cog_state.get('scheduled_slots') or _cog_state.get('unsynced_deltas') or _cog_state.get('anchors'):
+            _proj_labels={str(p['id']):str(p.get('title') or p.get('line')) for p in (overview.get('progress_lines') or []) if isinstance(p,dict) and p.get('id') and (p.get('title') or p.get('line'))}
+            overview['schedule']=_cog.project_into_schedule(
+                overview.get('schedule',[]),
+                _cog_state,
+                project_labels=_proj_labels,
+                url_resolver=lambda p:readers.get(str((root/p).resolve())),
+            )
+            overview['cognition_briefings']=dict(slots=list(_cog_state.get('scheduled_slots') or []),anchors=dict(_cog_state.get('anchors') or {}))
+    except Exception:
+        pass
     for task in tasks:task['eta']=overview.get('task_etas',{}).get(task['id'])
     from . import todo_notes
     overview.update(todo_notes.view(overview))
@@ -267,7 +281,25 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     return self.respond(200,dict(settings=dict(gpuRunwayAlertHours=hours)))
                 if route=='/api/tree/read':
                     from . import tree_reads
-                    return self.respond(200,tree_reads.choose(root,'owner',p))
+                    _res=tree_reads.choose(root,'owner',p)
+                    if p.get('read') is True:
+                        try:
+                            from . import cognitive_scheduler as _cog
+                            _rkey=str(p.get('key') or '')
+                            _rpath=_rkey[7:] if _rkey.startswith('report:') else ''
+                            _cog.record_read(root,path=_rpath,title=str(p.get('title') or ''))
+                        except Exception:
+                            pass
+                    return self.respond(200,_res)
+                if route=='/api/cognition/ack-slot':
+                    _sid=str(p.get('slot_id') or '').strip() if isinstance(p,dict) else ''
+                    if not _sid:
+                        return self.respond(400,dict(error='Missing slot_id'))
+                    from . import cognitive_scheduler as _cog
+                    try:
+                        return self.respond(200,_cog.acknowledge_slot(root,_sid))
+                    except KeyError:
+                        return self.respond(404,dict(error='Briefing slot not found or already acknowledged'))
                 if route=='/api/tree/approve':
                     if not isinstance(p,dict) or not isinstance(p.get('path'),str) or not p['path'].strip() or not isinstance(p.get('approved'),bool):
                         return self.respond(400,dict(error='Provide report path and boolean approved flag'))
@@ -294,6 +326,7 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                             _cog.record_approval(root, path=target_path, title=matched_title, project_id=matched_project)
                         else:
                             _cog.record_rejection(root, project_id=matched_project, reason='returned_to_draft', item_ids=[target_path])
+                        _cog.sync_and_pack(root)
                     except Exception:
                         pass
                     return self.respond(200,dict(ok=True,path=target_path,approved=approved))

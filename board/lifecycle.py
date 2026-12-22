@@ -339,11 +339,15 @@ def transition(root, action, task, *, by, now=None, **fields):
     if action == 'deliver':
         try:
             from . import cognitive_scheduler as _cog
+            _raw_title = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', str(cells[1])) if len(cells) > 1 else ''
+            _clean_title = _cog.strip_machine_ids(_raw_title)
             _cog.enqueue_delta(
                 root,
                 path=str(fields.get('evidence') or task),
-                title=str(fields.get('summary') or task),
+                title=_clean_title or str(fields.get('summary') or task),
+                change_note=str(fields.get('summary') or ''),
             )
+            _cog.sync_and_pack(root)
         except Exception:
             pass
     return record

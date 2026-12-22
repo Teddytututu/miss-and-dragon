@@ -118,7 +118,8 @@ def cmd_file(a):
         overview_update(a.data_dir, add)
         try:
             from board import cognitive_scheduler as _cog
-            _cog.enqueue_delta(a.data_dir, path=a.path, title=a.title)
+            _cog.enqueue_delta(a.data_dir, path=a.path, title=a.title, change_note=(getattr(a, 'change_note', '') or ''))
+            _cog.sync_and_pack(a.data_dir)
         except Exception:
             pass
         return dict(added=a.title, cat=a.cat)
@@ -186,7 +187,7 @@ def build_parser():
     d = add('dm'); d.add_argument('--reply', metavar='TEXT')
     c = add('counter'); c.add_argument('run'); c.add_argument('done', type=int); c.add_argument('total', type=int)
     f = add('file'); f.add_argument('op', choices=['add', 'archive','edit']); f.add_argument('--title', required=True)
-    f.add_argument('--path'); f.add_argument('--cat', default='研究');f.add_argument('--until');f.add_argument('--under');f.add_argument('--new-title')
+    f.add_argument('--path'); f.add_argument('--cat', default='研究');f.add_argument('--until');f.add_argument('--under');f.add_argument('--new-title');f.add_argument('--change-note', default='')
     td = add('todo'); td.add_argument('op', choices=['add', 'done']); td.add_argument('--what', required=True)
     td.add_argument('--when'); td.add_argument('--how'); td.add_argument('--note');td.add_argument('--until');td.add_argument('--task')
     e = add('events'); e.add_argument('--ack', action='append', default=[]);e.add_argument('--result',default='')
