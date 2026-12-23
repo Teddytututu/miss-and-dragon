@@ -126,3 +126,5 @@ data/        Local project records created at first run
 ## License and acknowledgements
 
 Code, original SVGs, and bundled original character PNG artwork use [MIT](LICENSE) (see [artwork notes](assets/README.md)). Xiaolai uses the SIL Open Font License; its notice is bundled with the font. [Third-party notices](docs/third-party-notices.md) records the bundled materials.
+
+The character pictures are AI-generated fan art. The looks of Miss, Dragon and Big Fish follow the AI-girl designs by ZipZipPipe on Bilibili; the whale girl began as an original character by 上善无形.

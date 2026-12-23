@@ -9,3 +9,5 @@ Unicode reactions work immediately. Historical image reactions appear as 🙂.
 Fonts and dependencies retain their own [third-party notices](../docs/third-party-notices.md). Characters from other works and third-party reactions are not included in the source archive.
 
 See the [installer AI guide](../docs/local-emotes.md) for optional local reactions.
+
+The character pictures are AI-generated fan art. The looks of Miss, Dragon and Big Fish follow the AI-girl designs by ZipZipPipe on Bilibili; the whale girl began as an original character by 上善无形.

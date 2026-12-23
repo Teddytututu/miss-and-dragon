@@ -126,3 +126,5 @@ data/        首次启动创建的本地项目记录
 ## 许可与致谢
 
 代码、原创 SVG 与随包原创角色 PNG 图像均采用 [MIT](LICENSE)（详见[图像说明](assets/README.md)）。小赖字体采用 SIL Open Font License，字体随附许可原文。[第三方声明](docs/third-party-notices.md)记录随附材料。
+
+人物图片是 AI 生成的二创。大小姐、龙娘、大肥鱼的样子参考 B 站 ZipZipPipe 的 AI 娘设定；鲸鱼娘的原角色出自上善无形。
