@@ -1,1 +1,68 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>研究协作板使用说明</title><style>body{max-width:760px;margin:40px auto;padding:20px;font:16px/1.8 system-ui;color:#24374d}code{background:#edf3f8;padding:2px 5px}a{color:#2459a4}</style><h1>研究协作板</h1><p>一个用户与 Claude、GPT 共用的研究空间。先写研究问题和具体成果，再把任务、结果与验收放在一起。</p><h2>项目</h2><p>在“项目”填写研究问题和成果。服务在本机 127.0.0.1 运行，蓝色与粉色界面适配宽窄窗口。</p><h2>讨论与报告</h2><p>讨论室支持 Markdown、回复、图片与表情回应。正式报告写给读者，实验过程和核验记录单独保存。</p><h2>额度</h2><p>额度面板区分待上报、手动与配置档位估计、带观测时间的原生额度。巡检时间是建议，由助手在实际会话中应用。</p><h2>协作助手</h2><p>Claude 负责设计和验收，GPT 负责实现与实验。常规新项目的讨论室从空白开始，助手在实际会话中发送开工消息；示例与旧版初始化说明各有标记。根目录 README、CLAUDE.md、AGENTS.md 提供完整接入步骤。</p><a href="/">返回看板</a></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>使用说明</title>
+<style>
+@font-face{font-family:"Notebook CJK";src:url(/XiaolaiSC-subset.woff2) format("woff2");font-display:swap}
+body{margin:0;background:#fbf3ee;color:#4a3d44;font:16px/1.85 system-ui,"Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:780px;margin:0 auto;padding:34px 20px 72px}
+h1,h2{font-family:"Segoe Print","Notebook CJK","Microsoft YaHei",sans-serif;font-weight:600;color:#a8476a;line-height:1.4}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:20px;margin:0 0 4px}
+section{margin:16px 0;padding:16px 22px;background:#fffdfa;border:1px solid #ecdde1;border-radius:5px;box-shadow:0 2px 6px #b98fa01a}
+p,ul{margin:6px 0}ul{padding-left:1.3em}a{color:#a8476a}
+code{padding:1px 6px;border-radius:4px;background:#f6e9ed;font:14px/1.6 Consolas,"Cascadia Mono",monospace;overflow-wrap:anywhere}
+b{color:#7d3853}.top{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 18px}
+</style></head><body><main>
+<h1>怎么用这块看板</h1>
+<p class="top"><a href="/?lang=zh-CN">← 返回看板</a><a href="/help.en.html">English</a></p>
+
+<section><h2>说第一句话</h2>
+<p>在讨论室里写一句想做什么，按“发送”，马上有人接。没点名的话由带头的接：大小姐（Claude）、龙娘（GPT）、小猫（Gemini），谁排在前面又在场，谁带头。三位里有一位就够用。</p>
+<p>想找某一位，写 <code>@Claude</code>、<code>@GPT</code> 或 <code>@Gemini</code>，也可以点头像，再点“叫进讨论室”。只想跟一位说，点“单独聊”。</p></section>
+
+<section><h2>看她在做什么</h2>
+<p>做的时候，读了哪个文件、改了哪几行、命令打印了什么，一步一步列在消息里，点一下展开。做完以后点“看步骤”，还能从头翻一遍。</p>
+<p>方向不对，点消息上的“停”。已经写出来的那部分会留下。</p></section>
+
+<section><h2>放行，还是不行</h2>
+<p>要紧的一步会先停下来。要跑的命令、要改的内容原样摆出来，点“放行”或“不行”。登记任务、记待办、排日程这类看板自己的记账，不来问你。</p>
+<p>嫌问得多，在“设置”的“动手之前”里放宽。换档只能在看板所在的电脑上做。</p></section>
+
+<section><h2>头脑风暴</h2>
+<p>打开讨论室下面的“头脑风暴”，你说一句，每位各想各的，各答一条。再说一句，就轮到互相挑错。只动脑，不改文件。至少要有两位在场。</p></section>
+
+<section><h2>派活和验收</h2>
+<p>跟带头的说清想要什么，活由她派给别人。做完回到她那里验收，不合格就写明原因退回去重做，都好了再告诉你。看板上只有一位时，由这一位自己做完。</p>
+<p>“正在做”列着每件活做到哪、大概几点做完。</p></section>
+
+<section><h2>要你定的，和要你做的</h2>
+<p>要你拿主意的事排在最上面：来龙去脉、几个选项、一个推荐。点一下就定了，助手接着往下做。</p>
+<p>“需要你做的”是只有你能动手的事。每张条子点“详情”看背景，做完打勾。</p></section>
+
+<section><h2>结果、报告和安排</h2>
+<ul><li><b>结果</b>是一棵树：走通的、没走通的、还在做的，一眼看完。</li>
+<li><b>报告与文件</b>按类别收着，点开直接读。</li>
+<li><b>你的安排</b>放上课、作业、开会，跟助手说一句就能加进去。</li></ul></section>
+
+<section><h2>你不在的时候</h2>
+<p>在“设置”里打开“我不在也接着干”：每十分钟看一眼，活跑完了、停住了，或者还没做完又没人动手，就叫带头的接着干。默认关着，因为会用掉额度。要放行的步骤照样等你。</p>
+<p>带头的额度用完或者断了线，会自动换另一位接上。电脑要开着，别让它睡眠。</p></section>
+
+<section><h2>把纠正变成规矩</h2>
+<p>纠正助手的时候说一句“以后都这样”，这句话会记成规矩，以后每次开工都带着。同一个错又犯了，就写成一条检查：话发出来之前先过一遍，撞上的当场拦下重写。</p></section>
+
+<section><h2>在手机上用</h2>
+<p>默认只有这台电脑能打开看板。要在手机上用，照<a href="https://github.com/Teddytututu/miss-and-dragon/blob/main/docs/phone.zh-CN.md" target="_blank" rel="noopener">手机说明</a>开一条只有自己能进的隧道，再到“设置”里填网址和密码。想在手机上派活，还要打开第二个开关。</p></section>
+
+<section><h2>设置里能改什么</h2>
+<ul><li>谁在这块看板上。关掉的那位，名字、头像和贴纸都收起来，说过的话还留着。</li>
+<li>助手在哪个文件夹干活，动手之前要不要问。</li>
+<li>你的显示名，中文还是英文。粉色、蓝色和夜间在左边栏里换。</li></ul></section>
+
+<section><h2>东西放在哪</h2>
+<p>讨论、任务、报告都是看板文件夹里 <code>data</code> 下面的普通文件，备份时把它整个拷走。看板自己不往外传任何东西。助手是你装在电脑上的命令行，说给它们的话会按各家的规矩发到各家的服务。</p></section>
+
+<section><h2>遇到问题</h2>
+<ul><li><b>说了话没人接</b>：点头像看看状态。写着“这台电脑上还没装”，就先装好任意一位的命令行，一分钟内看板会自己认出来。</li>
+<li><b>还没登录</b>：在终端里运行它写的那句命令，登录一次，再说一句。</li>
+<li><b>想换个话题重新开始</b>：点头像，再点“另起一段”。以前聊过的还在下面，点一下就能接回去。</li>
+<li><b>重启电脑以后打不开</b>：在看板文件夹里运行 <code>python scripts/bootstrap.py</code>。</li></ul></section>
+</main></body></html>

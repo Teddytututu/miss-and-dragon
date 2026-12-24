@@ -8,7 +8,7 @@ Board GET requests show yesterday's completed items without rewriting the stored
 
 The resource forecast and manual packets are optional. Add `attachments/resource-plan.json` to use measured whole-job forecasts. Use `scripts/agent.py resource-plan` for the same calculation as the page. Store new manual packets under `attachments/manual-packets/NAME`; the sidebar shows all saved answer versions and the adopted review. Existing tools and the original page sections remain available.
 
-The archive includes original MIT SVG character art. Runtime custom artwork remains in your data directory and keeps priority. Local fan art PNGs and screenshots remain with their original installation; copy only artwork whose use you have authorized.
+The archive includes its own character art, described in [the picture notes](../assets/README.md). Runtime custom artwork remains in your data directory and keeps priority. Local fan art PNGs and screenshots remain with their original installation; copy only artwork whose use you have authorized.
 
 ## Since the previous formal release
 

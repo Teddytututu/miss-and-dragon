@@ -6,6 +6,9 @@ import unittest
 from board import agent_tools, project, storage, stability
 
 
+PATROL = dict(patrols=dict(GPT=dict(at='2026-01-01T09:00:00+00:00')))      # GPT keeps a session of its own.
+
+
 class MessageChoice(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -26,7 +29,7 @@ class MessageChoice(unittest.TestCase):
         storage.append(self.room / 'reactions.jsonl', dict(
             actor='GPT', message_id='one', emoji='💡', active=True))
         self.assertIn('one', self.pending())
-        issues = stability.issues(self.root, self.at, {}, owner='GPT')
+        issues = stability.issues(self.root, self.at, PATROL, owner='GPT')
         self.assertTrue(any(i['code']=='owner_reply_overdue' for i in issues))
 
     def test_explicit_enough_is_role_specific_and_removal_reopens(self):
@@ -34,7 +37,7 @@ class MessageChoice(unittest.TestCase):
         self.assertNotIn('one', self.pending())
         self.assertIn('one', self.pending('Claude'))
         self.assertFalse(any(i['code']=='owner_reply_overdue' for i in
-            stability.issues(self.root, self.at, {}, owner='GPT')))
+            stability.issues(self.root, self.at, PATROL, owner='GPT')))
         agent_tools.react_message(self.root, 'GPT', 'one', '💡', remove=True)
         self.assertIn('one', self.pending())
         self.assertEqual(len(storage.lines(self.root/'attachments/inbox/ack-only.jsonl')), 2)

@@ -1,65 +1,68 @@
-/* category layer only: original card, note, archive and character rules remain authoritative. */
-html body #files[data-index-tabs] .findex-bar{display:flex;align-items:flex-end;gap:4px;min-width:0}
-html body #files[data-index-tabs] .findex-tabs{display:flex;align-items:flex-end;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;padding-top:4px;scrollbar-width:none}
-html body #files[data-index-tabs] .findex-tabs::-webkit-scrollbar{display:none}
-html body #files[data-index-tabs] [data-index-kind]{--index-paper:var(--paper,var(--card));--index-border:var(--line);--index-ink:var(--ink)}
-html body #files[data-index-tabs] [data-index-kind="研究"]{--index-paper:#FDECEC;--index-border:#F4C0D1;--index-ink:#72243E}
-html body #files[data-index-tabs] [data-index-kind="学习"]{--index-paper:#EAF6EE;--index-border:#9FE1CB;--index-ink:#085041}
-html body #files[data-index-tabs] [data-index-kind="事务"]{--index-paper:#FFF3E0;--index-border:#FAC775;--index-ink:#633806}
-html body #files[data-index-tabs] [data-index-kind="界面与设计"]{--index-paper:#F1E9FF;--index-border:#CECBF6;--index-ink:#3C3489}
-html body #files[data-index-tabs] [data-index-kind="项目"]{--index-paper:#E6EFFF;--index-border:#B5D4F4;--index-ink:#0C447C}
-html.theme-pink body #files[data-index-tabs] [data-index-kind="研究"]{--index-paper:#FBEAF0}
-html.theme-pink body #files[data-index-tabs] [data-index-kind="学习"]{--index-paper:#E1F5EE}
-html.theme-pink body #files[data-index-tabs] [data-index-kind="事务"]{--index-paper:#FAEEDA}
-html.theme-pink body #files[data-index-tabs] [data-index-kind="界面与设计"]{--index-paper:#EEEDFE}
-html.theme-pink body #files[data-index-tabs] [data-index-kind="项目"]{--index-paper:#E6F1FB}
-html body #files[data-index-tabs] .findex-tab{position:relative;flex:none;display:flex;align-items:center;gap:4px;box-sizing:border-box;margin:0;padding:6px 12px;border:1px solid var(--index-border);border-radius:8px 8px 0 0;background:#fff;color:var(--muted);font-family:var(--body-font);font-size:13px;font-weight:400;list-style:none;white-space:nowrap;cursor:pointer;box-shadow:none;transform:none;transition:padding-top 300ms var(--ease),background-color 300ms var(--ease),border-color 300ms var(--ease),color 300ms var(--ease),opacity 300ms var(--ease)}
-html body #files[data-index-tabs] .findex-tab::-webkit-details-marker{display:none}
-html body #files[data-index-tabs] .findex-tab::before{content:"";position:absolute;top:3px;left:12px;right:12px;border-top:1px dashed var(--index-border);pointer-events:none}
-html body #files[data-index-tabs] .findex-tab::after{content:none}
-html body #files[data-index-tabs] .findex-tab:is(:hover,:active){transform:none;box-shadow:none;background:#fff}
-html body #files[data-index-tabs] .findex-tab.is-selected{padding-top:10px;border-bottom-color:transparent;background:var(--index-paper);color:var(--index-ink)}
-html body #files[data-index-tabs] .findex-tab.is-empty{opacity:.55}
-html body #files[data-index-tabs] .findex-count{font-variant-numeric:tabular-nums}
-html body #files[data-index-tabs] .findex-pane{margin:0;background:var(--index-paper);border-radius:0 8px 8px 8px}
-html body #files[data-index-tabs] .findex-pane>summary[hidden]{display:none!important}
-html body #files[data-index-tabs] .findex-pane[hidden]{display:none!important}
-html body #files[data-index-tabs] #file-filter{box-sizing:border-box;flex:0 0 120px;width:120px;max-width:120px;height:28px;padding:0 12px;align-self:flex-end}
-html body #files[data-index-tabs] .findex-courses{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-html body #files[data-index-tabs] .findex-course{padding:6px 12px;border:1px solid var(--index-border);border-radius:999px;background:#fff;color:var(--index-ink);font-family:var(--body-font);font-size:12px;font-weight:400;box-shadow:none;transform:none;transition:background-color 300ms var(--ease),border-color 300ms var(--ease),color 300ms var(--ease)}
-html body #files[data-index-tabs] .findex-course::before{content:"•";margin-inline-end:4px}
-html body #files[data-index-tabs] .findex-course:is(:hover,:active){transform:none;box-shadow:none}
-html body #files[data-index-tabs] .findex-course[aria-pressed=true]{background:var(--index-border);color:var(--index-ink)}
-@media(width < 600px){
- html body #files[data-index-tabs] .findex-bar{flex-direction:column;align-items:stretch}
- html body #files[data-index-tabs] .findex-tabs{width:100%;order:1;flex-basis:auto}
- html body #files[data-index-tabs] #file-filter{order:0;flex-basis:auto;align-self:flex-end}
+html:not(#_)[lang] body #files{
+  .files-heading{display:block;margin:0}
+  #file-body{position:relative;display:block;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transform:none}
+  .toc-tabs{display:flex;align-items:flex-end;gap:2px;margin:0 150px -9px 18px;overflow-x:auto;scrollbar-width:none;position:relative;z-index:1}
+  .toc-tab{
+    position:relative;isolation:isolate;flex:none;min-height:38px;padding:9px 17px 11px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink-rose);font:600 14px/1.3 var(--body-font);
+    white-space:nowrap;cursor:pointer;transform:none;transition:padding .2s var(--ease,ease-out);}
+  .toc-tab::before{content:"";position:absolute;inset:4px 0 0;z-index:-1;border:solid transparent;border-width:10px 13px 2px;border-image:url(/room-art/tab-pink.webp) 38 76 6 fill/11px 14px 2px stretch;filter:var(--fx-tab)}
+  .toc-tab:hover{padding-bottom:14px}
+  .toc-tab[aria-selected="true"]{padding-bottom:16px;color:#fff}
+  .toc-tab[aria-selected="true"]::before{inset:0;border-image-source:url(/room-art/tab-rose.webp);filter:var(--fx-cloth)}
+  .toc-sheet{position:relative;isolation:isolate;z-index:2;padding:22px 30px 24px 58px}
+  .toc-sheet::before{content:"";position:absolute;inset:0;z-index:-2;border:20px solid transparent;border-image:var(--note) 44 fill/28px round;filter:var(--fx-note) var(--paper-shade)}
+  .toc-sheet::after{content:"";position:absolute;z-index:-1;left:42px;top:12px;bottom:12px;width:1px;background:var(--washi-a);opacity:.75}
+  .toc-find{position:relative;display:block;width:min(320px,100%);margin:0 0 8px auto}
+  #file-filter{
+    display:block;box-sizing:border-box;width:100%;max-width:none;min-height:36px;margin:0;padding:5px 2px 5px 28px;border:0;border-bottom:1.5px dashed var(--pen);border-radius:0;outline:0;
+    box-shadow:none;color:var(--ink);font:14px/1.6 var(--body-font);background:none!important;}
+  .toc-find::before{
+    content:"";position:absolute;left:3px;top:50%;width:18px;height:18px;margin-top:-9px;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b0859a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10.500' cy='10.500' r='6'/%3E%3Cpath d='M15.200 15.200L20 20'/%3E%3C/svg%3E") center/contain no-repeat;}
+  #file-filter:focus{border-bottom-color:var(--ink-rose);border-bottom-style:solid}
+  #file-filter::placeholder{color:var(--pen);opacity:1}
+  .toc-part{margin:0 0 14px}
+  .toc-part+.toc-part{margin-top:20px}
+  .toc-when{
+    position:relative;isolation:isolate;display:inline-block;margin:0 0 2px -34px;padding:3px 20px 4px;border:0;background:none;box-shadow:none;color:var(--ink-tape);
+    font:700 14px/1.4 var(--hand,var(--body-font));letter-spacing:.03em;transform:rotate(-1.2deg);}
+  .toc-when::before{content:"";position:absolute;inset:0;z-index:-1;margin:0;border:0;width:auto;height:auto;background:url(/room-art/tape-pink.webp) center/100% 118% no-repeat;filter:var(--fx-tape);transform:none}
+  .toc-when::after{content:none}
+  .toc-part ul{margin:0;padding:0;list-style:none}
+  .toc-row{position:relative;display:block;margin:0;padding:0;border-bottom:1px solid color-mix(in srgb,var(--rule-line) 58%,transparent)}
+  .toc-row::before,.toc-row::marker{content:none}
+  .toc-open{
+    display:flex;align-items:baseline;gap:10px;box-sizing:border-box;width:100%;min-height:40px;padding:9px 34px 8px 2px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink);
+    font:14.5px/1.55 var(--body-font);text-align:left;cursor:pointer;transform:none;}
+  .toc-title{
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    background:linear-gradient(transparent 62%,color-mix(in srgb,var(--washi-a) 45%,transparent) 62% 92%,transparent 92%) 0 0/0 100% no-repeat;transition:background-size .28s var(--ease,ease-out);}
+  .toc-open:is(:hover,:focus-visible) .toc-title{background-size:100% 100%}
+  .toc-open:focus-visible,.toc-tab:focus-visible,.toc-copy:focus-visible{outline:2px dashed var(--ink-rose);outline-offset:-2px}
+  .toc-dots{flex:1 1 18px;min-width:18px;height:3px;align-self:center;background:radial-gradient(circle,var(--pen) 1px,transparent 1.3px) 0 0/8px 3px;opacity:.5}
+  .toc-tag{flex:none;color:var(--pen);font-size:12px}
+  .toc-day{flex:none;min-width:42px;color:var(--ink-rose);font:700 14px/1.4 var(--hand,var(--body-font));text-align:right}
+  .toc-day.is-bad{color:var(--red,#b3261e)}
+  .toc-copy{position:absolute;right:0;top:4px;width:30px;height:32px;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--pen);font:15px/32px var(--body-font);opacity:0;cursor:pointer}
+  .toc-row:hover .toc-copy,.toc-copy:focus-visible{opacity:1}
+  .toc-kids{display:flex;flex-wrap:wrap;gap:2px 16px;padding:0 34px 9px 2px}
+  .toc-kid{min-height:0;padding:1px 0;border:0;border-bottom:1px dashed var(--pen);border-radius:0;background:none;box-shadow:none;color:var(--ink-rose);font:12.5px/1.5 var(--body-font);text-align:left;cursor:pointer}
+  .toc-row.is-old .toc-title{color:var(--muted)}
+  .toc-next{display:block;min-height:40px;margin:8px 0 0;padding:6px 2px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink-rose);font:600 14px/1.5 var(--body-font);cursor:pointer}
+  .toc-next:hover{text-decoration:underline dashed;text-underline-offset:5px}
+  .toc-none{margin:18px 0;color:var(--muted);font-size:14px}
+  @media (max-width:700px){
+    .toc-tabs{margin:0 0 -9px 8px}
+    .toc-tab{min-height:44px;padding:12px 14px 13px}
+    .toc-sheet{padding:20px 14px 18px 32px}
+    .toc-sheet::after{left:22px}
+    .toc-find{width:100%}
+    #file-filter{min-height:44px;font-size:16px}
+    .toc-when{margin-left:-22px}
+    .toc-open{min-height:46px;padding:11px 0 10px;gap:8px}
+    .toc-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;background:none}
+    .toc-dots{flex:1 1 0;min-width:0}
+    .toc-tag{display:none}
+    .toc-copy{display:none}
+  }
 }
-@media(prefers-reduced-motion:reduce){html body #files[data-index-tabs] .findex-tab,html body #files[data-index-tabs] .findex-course{transition-duration:0s}}
-
-html body #files[data-index-tabs] .findex-tab:focus-visible{outline:2px solid var(--index-ink);outline-offset:-3px}
-
-/* Keep course cards within their category panel, including narrow screens. */
-html body #files[data-index-tabs] .findex-pane{padding:14px 16px 16px;box-sizing:border-box;outline-color:var(--index-border)!important;outline-offset:-6px}
-html body #files[data-index-tabs] .findex-pane .findex-courses{margin:0 0 6px}
-html body #files[data-index-tabs] .fcourse{min-width:0}
-html body #files[data-index-tabs] .fcourse-label{color:var(--index-ink)!important;margin:12px 2px 8px}
-html body #files[data-index-tabs] .findex-pane:not([data-index-kind="研究"]) .fgrid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))!important;gap:12px!important;padding:0!important;margin:0!important;min-width:0}
-html.theme-pink body #files[data-index-tabs] .findex-pane:not([data-index-kind="研究"]) .fcard{width:100%!important;min-width:0!important;box-sizing:border-box;margin:0!important;background:#fff!important;transform:none!important;rotate:none!important;border:1px solid var(--index-border)!important;box-shadow:0 1px 3px rgba(0,0,0,.05)!important;background-image:none!important}
-html.theme-pink body #files[data-index-tabs] .findex-pane:not([data-index-kind="研究"]) .fcard::before,html.theme-pink body #files[data-index-tabs] .findex-pane:not([data-index-kind="研究"]) .fcard::after{display:none!important}
-html.theme-pink body #files[data-index-tabs] .findex-pane:not([data-index-kind="研究"]) .fcard:hover{border-color:var(--index-ink)!important}
-html body #files[data-index-tabs] .findex-pane:not([data-index-kind="研究"]) .fcard .fname{color:var(--index-ink)}
-html body #files[data-index-tabs] .ftext{flex:1 1 0;min-width:0;max-width:100%}
-html body #files[data-index-tabs] .fname{display:block;min-width:0;max-width:100%;-webkit-line-clamp:unset;overflow:visible;overflow-wrap:anywhere;word-break:normal}
-html body #files[data-index-tabs] .fsub{min-width:0;max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere}
-html body #files[data-index-tabs] .fchip{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-
-/* Harmonious pastel topic cards with clean borders (no redundant left stripe inside rows). */
-html body #files[data-index-tabs] .findex-pane .fgrid,
-html body #files[data-index-tabs] #file-archive .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px;padding:4px 0;margin:0}
-html body #files[data-index-tabs] .findex-pane .fcard{display:flex;align-items:center;gap:10px;width:100%;min-width:0;min-height:0;margin:0;padding:10px 12px;box-sizing:border-box;border:1px solid var(--topic-border,var(--index-border));border-radius:8px;background:var(--topic-bg,#fff);box-shadow:none;transform:none;rotate:none}
-html body #files[data-index-tabs] .findex-pane .fcard::before,
-html body #files[data-index-tabs] .findex-pane .fcard::after{display:none}
-html body #files[data-index-tabs] .findex-pane .fcard:hover{background:#fff;border-color:var(--topic-ink,var(--index-ink))}
-html body #files[data-index-tabs] .findex-pane .fcard .ftile{position:static;flex:none;display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:38px;height:auto;padding:2px 7px;margin:0;border-radius:999px;font-size:11.5px;line-height:1.5;background:var(--topic-pill-bg,var(--index-paper));color:var(--topic-ink,var(--index-ink));transform:none;box-shadow:none}
-html body #files[data-index-tabs] .findex-pane .fcard[hidden]{display:none!important}

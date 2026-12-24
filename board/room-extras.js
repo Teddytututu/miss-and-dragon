@@ -1,16 +1,13 @@
 
 window.RoomExtras = (() => {
   const api = {};
+  api.openPrivate = (peer, trigger) => !!window.RoomPrivateChat?.open(peer, trigger);
   const el = (tag, cls, value) => { const n=document.createElement(tag); if(cls)n.className=cls; if(value!=null)n.textContent=value; return n; };
   const button = (label, cls) => { const n=el('button',cls,label); n.type='button'; return n; };
   const imageName = /^[a-f0-9]{32}\.(?:png|jpg|webp|gif)$/;
   api.mediaURL = name => typeof name==='string' && imageName.test(name) ? '/chat-img/'+name : null;
-  const stickerAssets=new Map();
-  api.stickerURL = (id,url) => {
-    if(typeof id!=='string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(id))return null;
-    if(typeof url==='string' && /^\/room-stickers\/[a-z0-9_-]+\.(?:jpg|png|webp|gif)$/.test(url))stickerAssets.set(id,url);
-    return stickerAssets.get(id) || null;
-  };
+  const pictureURL = url => typeof url==='string' && /^\/(?:sticker\/[a-z]+-[a-z0-9-]+\.webp|generated\/[A-Za-z]+\/[a-z][a-z0-9-]*)$/.test(url) ? url : null;
+  api.stickerURL = sticker => pictureURL(sticker?.url);
   api.merge = (previous, current, boundary) => {
     if(!previous || previous.deleted || current.deleted || current.id===boundary || previous.author!==current.author || previous.channel!==current.channel)return false;
     const a=Date.parse(previous.created_at), b=Date.parse(current.created_at);
@@ -63,10 +60,10 @@ window.RoomExtras = (() => {
   };
   function floatPanel(trigger,panel,focus=false) {
     api.closeMenus();document.body.append(panel);floating={trigger,panel};trigger.setAttribute('aria-expanded','true');
-    const rect=trigger.getBoundingClientRect(), bounds=panel.getBoundingClientRect();
+    const rect=trigger.getBoundingClientRect(), {offsetWidth:wide,offsetHeight:tall}=panel;      // Its own size: it may still be popping up from a smaller one.
     const width=document.documentElement.clientWidth, height=document.documentElement.clientHeight;
-    panel.style.left=Math.max(8,Math.min(rect.left,width-bounds.width-8))+'px';
-    panel.style.top=Math.max(8,Math.min(rect.bottom+4,height-bounds.height-8))+'px';
+    panel.style.left=Math.max(8,Math.min(rect.left,width-wide-8))+'px';
+    panel.style.top=Math.max(8,Math.min(rect.bottom+4,height-tall-8))+'px';
     if(focus)(panel.querySelector('button')||panel).focus({preventScroll:true});
     return panel;
   }
@@ -114,8 +111,10 @@ window.RoomExtras = (() => {
     let busy=false;
     const show=()=>{
       const menu=el('div','room-message-menu');menu.setAttribute('role','menu');menu.setAttribute('aria-label','消息操作');
+      const steps=article.querySelector('.live-record>.live-more');
+      if(steps){const look=button(steps.getAttribute('aria-expanded')==='true'?'收起步骤':'看步骤','room-menu-steps');look.setAttribute('role','menuitem');look.onclick=()=>{api.closeMenus();steps.click();};menu.append(look);}
       if(item.can_delete===true){
-        const remove=button(api.deleteAction(item)==='delete'?'管理员删除':'撤回','room-menu-delete');remove.setAttribute('role','menuitem');
+        const remove=button(api.deleteAction(item)==='delete'?'删除':'撤回','room-menu-delete');remove.setAttribute('role','menuitem');
         remove.onclick=async()=>{
           if(busy)return;api.closeMenus();if(!await confirmDelete(item,more))return;
           if(api.readOnly()||item.deleted||item.can_delete!==true)return;
@@ -142,7 +141,7 @@ window.RoomExtras = (() => {
     const seen=new Set();return (Array.isArray(reaction.actors)?reaction.actors:[]).filter(actor=>actor&&typeof actor.id==='string'&&!seen.has(actor.id)&&seen.add(actor.id));
   }
   function actorFace(actor) {
-    const frame=el('span','room-reaction-avatar');frame.setAttribute('aria-hidden','true');
+    const frame=el('span','room-reaction-avatar');frame.setAttribute('aria-hidden','true');frame.dataset.avatarId=actor.id;
     frame.textContent=(actor.display_name||actor.id).slice(0,1);
     const asset=actor.avatar??(typeof BoardIdentity==='object'?BoardIdentity.accounts?.find(a=>a.id===actor.id)?.avatar:null);
     const file=typeof asset==='string'?asset:asset?.file;
@@ -179,17 +178,22 @@ window.RoomExtras = (() => {
     return a;
   };
 
-  // Unicode is ready immediately; the server supplies consented local PNGs.
+  // Unicode is ready immediately; the server supplies the characters' faces and consented local PNGs.
   const unicodeFaces=[["👍", {label:"完成"}], ["❤️", {label:"关心"}], ["😂", {label:"微笑"}], ["🎉", {label:"庆祝"}], ["👀", {label:"审阅"}], ["💡", {label:"想法"}]];
   const reactionFaces=new Map(unicodeFaces);
+  let characterFaces=[];
+  api.setCharacterCatalog=rows=>{
+    characterFaces=rows.filter(row=>typeof row.key==='string'&&pictureURL(row.url)).map(row=>[row.key,{label:row.label,src:row.url,fallback:'🙂',character:true}]);
+    for(const [key,face] of characterFaces)reactionFaces.set(key,face);
+  };
   api.setReactionCatalog=rows=>{
-    reactionFaces.clear();for(const [symbol,face] of unicodeFaces)reactionFaces.set(symbol,face);
+    reactionFaces.clear();for(const [symbol,face] of [...unicodeFaces,...characterFaces])reactionFaces.set(symbol,face);
     for(const row of rows)if(typeof row.key==='string' && /^\/room-reactions\/[0-9]+\.png$/.test(row.url))
       reactionFaces.set(row.key,{label:row.label,src:row.url,fallback:row.fallback || '🙂'});
   };
   const reactionFace = symbol => {
     const face=reactionFaces.get(symbol);
-    if(!face?.src)return el("span",null,symbol.startsWith('bili:')?'🙂':symbol);
+    if(!face?.src)return el("span",null,/^[a-z]+:/.test(symbol)?'🙂':symbol);
     const img=el("img","room-reaction-image"); img.src=face.src; img.alt=""; img.width=24; img.height=24; img.draggable=false; img.loading="lazy";
     img.onerror=()=>img.replaceWith(el('span',null,face.fallback || symbol));
     return img;
@@ -226,7 +230,6 @@ window.RoomExtras = (() => {
     const grid=el('div','room-reaction-grid');
     picker.append(grid);
     add.setAttribute('aria-expanded','false'); picker.setAttribute('aria-label','选择表情回应');
-    const choices=emoji.filter(symbol=>reactionFaces.has(symbol));
     let built=false;
     function closePicker(restoreFocus=false) {
       if(picker.open)picker.close();
@@ -236,7 +239,9 @@ window.RoomExtras = (() => {
     }
     function showChoices() {
       grid.replaceChildren();
-      for(const symbol of choices) {
+      let characters=false;
+      for(const symbol of emoji.filter(symbol=>reactionFaces.has(symbol))) {
+        if(!characters&&reactionFaces.get(symbol).character){const line=el('div','room-reaction-separator');line.setAttribute('role','separator');grid.append(line);characters=true;}
         const b=button('','room-reaction-option'); b.append(reactionFace(symbol)); b.title=reactionLabel(symbol); b.setAttribute('aria-label','回应 '+reactionLabel(symbol));
         b.onclick=()=>apply(symbol,true); grid.append(b);
       }
@@ -264,7 +269,7 @@ window.RoomExtras = (() => {
     picker.addEventListener('cancel',e=>{e.preventDefault();closePicker(true);});
     if(!api.readOnly())box.append(add,picker); return box;
   };
-  let dialog, image, imageError, caption, prev, next, opener, messageId, current=[], index=0;
+  let dialog, image, imageError, caption, prev, next, opener, messageId, current=[], index=0, imageURL=api.mediaURL;
   function restoreImageFocus() {
     let target=opener;
     if(!target?.isConnected)target=Array.from(document.querySelectorAll('[data-discussion-id]')).find(n=>n.dataset.discussionId===messageId)?.querySelectorAll('.room-images button, .parent-images button')[index];
@@ -274,12 +279,13 @@ window.RoomExtras = (() => {
   api.messageDeleted = id => {if(id===messageId&&dialog?.open)dismissImage();};
   function showImage() {
     image.hidden=false;imageError.hidden=true;
-    image.src=api.mediaURL(current[index]); image.alt='消息图片 '+(index+1)+' / '+current.length;
+    image.src=imageURL(current[index]); image.alt='消息图片 '+(index+1)+' / '+current.length;
     caption.textContent=(index+1)+' / '+current.length; prev.disabled=index===0; next.disabled=index===current.length-1;
   }
-  api.gallery = (item, selected, trigger) => {
+  api.closeGallery = () => {if(dialog?.open)dismissImage();};
+  api.gallery = (item, selected, trigger, mediaURL=api.mediaURL) => {
     if(item.deleted)return;
-    const valid=(item.images || []).filter(name=>api.mediaURL(name));
+    const valid=(item.images || []).filter(name=>mediaURL(name));
     if(!valid.length)return;
     if(!dialog){
       dialog=el('dialog','room-image-dialog'); dialog.setAttribute('aria-label','消息图片全屏查看');
@@ -298,7 +304,7 @@ window.RoomExtras = (() => {
       dialog.addEventListener('cancel',event=>{event.preventDefault();dismissImage();});
       dialog.addEventListener('close',()=>{if(!dialog.open){restoreImageFocus();image.removeAttribute('src');current=[];}});
     }
-    current=valid; index=Math.max(0,valid.indexOf((item.images||[])[selected])); opener=trigger; messageId=item.id;showImage(); dialog.showModal();
+    imageURL=mediaURL; current=valid; index=Math.max(0,valid.indexOf((item.images||[])[selected])); opener=trigger; messageId=item.id;showImage(); dialog.showModal();
   };
   return api;
 })();

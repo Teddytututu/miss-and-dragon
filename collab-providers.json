@@ -5,7 +5,7 @@
   "builder": {
     "kind": "claude",
     "exe": "claude",
-    "permission_mode": "bypassPermissions",
+    "permission_mode": "plan",
     "timeout_seconds": 600
   },
   "skeptic": {

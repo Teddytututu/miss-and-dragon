@@ -63,13 +63,13 @@ def execute(a):
             result=file_import.observe_once(dict(config,packet_root=config['packet']),state,importer,now=time.time());storage.write(path,state);return result
     if a.command=='schedule':return note_schedule.assign(root,a.note,a.period)
     if a.command=='decision':
-        from board import decisions
+        from board import decisions,roster
         if a.action=='claim':return decisions.claim(root,a.id,a.actor,a.next)
         if a.action=='ack':return decisions.finish(root,a.id,a.actor,a.evidence)
         with storage.locked(root):
             path=root/'overview.json';value=storage.read(path,{})
             if a.action=='list':return dict(pending=decisions.pending(value),answered=decisions.answered(value))
-            row=decisions.add(value,a.title,a.why,a.option,actor=a.actor);storage.write(path,value);return row
+            row=decisions.add(value,a.title,a.why,a.option,actor=a.actor,lead=roster.lead(root));storage.write(path,value);return row
     if a.command=='queue':
         from board.plugins.queue_protocol import ticket,admission,remote_command
         value=load(a.input);job=ticket(value['ticket'])

@@ -1,7 +1,7 @@
 """Due observations close a process issue after consecutive successful checks."""
 from datetime import datetime, timedelta
 import math
-from . import lifecycle, storage, workflow_checks, watch_clock
+from . import lifecycle, roster, storage, workflow_checks, watch_clock
 
 
 def task_ready(root):
@@ -32,7 +32,7 @@ def patrols_on_time(root, *, now=None):
     at = _observation_time(now)
     rows = storage.read(lifecycle.data_file(root, 'overview.json'), {}).get('patrols', {})
     late, unknown = [], []
-    for who in lifecycle.ROLES:
+    for who in [role for role in lifecycle.ROLES if role in roster.working(root)]:
         row = rows.get(who, {})
         last = lifecycle.moment(row.get('at'))
         every = row.get('every_min', cadence.minutes(root, 'lead' if who=='Claude' else 'execution'))
@@ -47,7 +47,7 @@ def patrols_on_time(root, *, now=None):
             late.append(who)
     if late:return dict(ok=False, detail='Overdue assistant patrols: '+', '.join(late))
     if unknown:return dict(ok=None, detail='Patrol records awaited: '+', '.join(unknown))
-    return dict(ok=True, detail='Both assistants have on-time patrol records.')
+    return dict(ok=True, detail='Every patrol was on time.')
 
 
 def owner_answered(root, *, now=None):
@@ -57,7 +57,7 @@ def owner_answered(root, *, now=None):
     posts = [p for p in project.all_posts(root) if not p.get('deleted')]
     replied = {p.get('parent_id') for p in posts if project.session_message(p)
                and (p.get('body') or '').strip()}
-    enough = set().union(*(agent_tools.enough_messages(root, who) for who in lifecycle.ROLES))
+    enough = set().union(*(agent_tools.enough_messages(root, who) for who in roster.working(root)))
     waiting, unknown = [], []
     for post in posts:
         if (post.get('author')!='owner' or post.get('channel', 'main')=='library'

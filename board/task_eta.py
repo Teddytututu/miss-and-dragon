@@ -3,7 +3,7 @@ import copy,csv,hashlib,io,json,math,re,threading,time
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from . import storage
-TZ=timezone(timedelta(hours=8))
+TZ=None      # None is this computer's own clock; the tests pin a zone here.
 REFRESH_LOCK=threading.RLock()
 MAX_GAP=1800
 def manual_kind(task_id):return 'manual:'+str(task_id)
@@ -14,12 +14,12 @@ def unix(value):
     if not match:return None
     try:
         d=datetime.fromisoformat(match[0].replace('Z','+00:00'))
-        return (d if d.tzinfo else d.replace(tzinfo=TZ)).timestamp()
+        return (d if d.tzinfo or TZ is None else d.replace(tzinfo=TZ)).timestamp()
     except ValueError:return None
 
 
 
-def iso(value):return datetime.fromtimestamp(value,TZ).isoformat()
+def iso(value):return datetime.fromtimestamp(value,timezone.utc).astimezone(TZ).isoformat()
 
 
 

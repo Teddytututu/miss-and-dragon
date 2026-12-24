@@ -1,0 +1,5 @@
+.room-reaction-separator{grid-column:1/-1;height:1px;margin:4px 0;border:0;background:var(--room-border,var(--line,#d6dae0));pointer-events:none}
+.has-avatar-mood{position:relative!important;color:transparent!important;overflow:hidden}
+.has-avatar-mood>.room-avatar-image,.has-avatar-mood>.brand-person-frame,.has-avatar-mood>img{visibility:hidden}
+.mood-avatar-face{position:absolute;inset:0;display:block;overflow:hidden;border-radius:inherit;pointer-events:none}
+.mood-avatar-face img{display:block;max-width:none!important;max-height:none!important;border-radius:0!important;transform:none!important}

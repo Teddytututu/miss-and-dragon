@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<title>Miss’s Notebook</title>
+<link rel="icon" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{color-scheme:light;--bg:#fff3f6;--paper:#fffaf7;--ink:#49333e;--muted:#79616d;--title:#a53e65;--accent:#ad3f68;--accent2:#95618d;--button-ink:#fff;--line:#ead4dd;--dots:#e8cbd8;--input:#fffefd;--ring:#ad3f6829;--tape:#e9adc1b3;--tape-stripe:#fff6f6a6;--shadow:#69445419;--error:#a3344a}
+:root.theme-default{--bg:#edf3fa;--paper:#fffefa;--ink:#2a3e53;--muted:#5b6f84;--title:#365f91;--accent:#355f96;--accent2:#5b6b94;--line:#cfddeb;--dots:#c9d8e9;--ring:#355f9626;--tape:#a9c2dfb3;--tape-stripe:#f5faffb3;--shadow:#36516e18}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:48px 24px;background:radial-gradient(circle,var(--dots) 1px,transparent 1.4px) 0 0/22px 22px,var(--bg);color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+.book{position:relative;width:min(420px,100%);padding:36px 36px 28px;background:var(--paper);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 50px var(--shadow)}
+.book::before{content:"";position:absolute;top:-14px;left:50%;width:136px;height:28px;transform:translateX(-50%) rotate(-3deg);background:repeating-linear-gradient(45deg,var(--tape) 0 8px,var(--tape-stripe) 8px 16px)}
+.companions{display:flex;justify-content:center;height:112px;margin:-12px 8px 0}
+.companions img{width:128px;height:128px;object-fit:contain;filter:drop-shadow(0 3px 4px var(--shadow))}
+.companions img{transform:rotate(-4deg)}
+h1{margin:12px 0 4px;text-align:center;color:var(--title);font:700 30px/1.35 "Segoe Script","Lucida Handwriting","Snell Roundhand","Brush Script MT",cursive}
+.sub{margin:0 0 28px;text-align:center;font-size:12px;letter-spacing:.2em;color:var(--muted)}
+form{display:grid;gap:14px}
+label{display:grid;gap:8px;font-size:13px;font-weight:600}
+input{min-height:48px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--input);color:var(--ink);font:inherit;font-size:16px;font-weight:400}
+input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+button{min-height:48px;border:0;border-radius:10px;background:linear-gradient(110deg,var(--accent),var(--accent2));color:var(--button-ink);font:inherit;font-weight:700;letter-spacing:.08em;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+button:disabled{opacity:.7;cursor:progress}
+#said{margin:0;min-height:1.6em;color:var(--error);font-size:13px}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#231f29;--paper:#302834;--ink:#f7edf3;--muted:#cbb8c4;--title:#f0afc8;--accent:#ecacc4;--accent2:#c9a9df;--button-ink:#2d1c2b;--line:#584552;--dots:#4c3949;--input:#382e3d;--ring:#ecacc42e;--error:#ffc5ce}:root.theme-default{--bg:#1d2530;--paper:#283341;--ink:#edf4fc;--muted:#b6c7da;--title:#aac7ed;--accent:#a9c8ef;--accent2:#b6bce6;--button-ink:#1b2c44;--line:#43566b;--dots:#35485e;--input:#303e4f;--ring:#a9c8ef2e}}
+</style>
+</head>
+<body>
+<main class="book">
+  <div class="companions" aria-hidden="true"><img src="/sticker/owner-wave.webp" alt=""></div>
+  <h1>Miss’s Notebook</h1>
+  <p class="sub" data-en="Your board, away from the desk">不在电脑前也能翻开的看板</p>
+  <form>
+    <label><span data-en="Password">密码</span><input id="password" type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <p id="said" role="alert"></p>
+    <button type="submit" data-en="Open the notebook">翻开手账</button>
+  </form>
+</main>
+<script>
+(() => {
+  const kept = key => { try { return localStorage.getItem(key); } catch { return null; } };
+  const english = (kept('md-language') || navigator.language).startsWith('en');
+  if (kept('boardTheme') === 'default') document.documentElement.className = 'theme-default';
+  if (english) { document.documentElement.lang = 'en'; for (const node of document.querySelectorAll('[data-en]')) node.textContent = node.dataset.en; }
+  const form = document.querySelector('form'), field = document.getElementById('password'), said = document.getElementById('said'), button = form.querySelector('button');
+  const lines = english ? {403:'That is not the password.', 429:'Too many tries. Wait a little and try again.', other:'No connection to the board. Try again.'}
+    : {403:'密码不对。', 429:'试错太多次，歇一会儿再试。', other:'连不上看板，再试一次。'};
+  field.addEventListener('input', () => { said.textContent = ''; });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true; said.textContent = '';
+    try {
+      const answer = await fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password:field.value})});
+      if (answer.ok) { location.replace('/'); return; }
+      said.textContent = lines[answer.status] || lines.other;
+    } catch { said.textContent = lines.other; }
+    button.disabled = false; field.select();
+  });
+})();
+</script>
+</body>
+</html>

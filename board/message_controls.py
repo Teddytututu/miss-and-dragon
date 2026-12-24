@@ -74,7 +74,7 @@ def reaction_state(rows):
 def delete_message(root, message_id, actor, *, assistant=False, channel=None):
     from . import project
     if assistant:
-        if actor not in {'Claude', 'GPT'}:
+        if actor not in project.ASSISTANTS:
             raise PermissionError('Assistant withdrawal requires its own CLI identity')
     elif actor != 'owner':
         raise PermissionError('Browser deletion uses the project owner')

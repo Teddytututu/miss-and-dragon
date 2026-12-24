@@ -2,7 +2,7 @@
 from pathlib import Path
 import contextlib, importlib.util, io, json, os, shutil, subprocess, sys, tempfile, unittest
 from unittest.mock import Mock, patch
-from board import onboarding, project
+from board import onboarding, project, roster
 
 ROOT=Path(__file__).resolve().parents[1]
 (ROOT/'work/tests').mkdir(parents=True,exist_ok=True)
@@ -41,9 +41,9 @@ class FirstRunIntegration(unittest.TestCase):
             child=Mock(pid=12345)
             child.poll.return_value=None
             output=io.StringIO()
-            args=bootstrap.parse_args(['Fresh project','--question','Which workflow?','--deliverable','A local report','--port','8780','--install-night-watch'])
+            args=bootstrap.parse_args(['Fresh project','--question','Which workflow?','--deliverable','A local report','--port','8780','--agent','GPT','--install-night-watch'])
             watch=dict(status='manual',manual_command='python scripts/install_night_watch.py --install',error='Scheduler fixture error')
-            with patch.object(bootstrap,'ROOT',package),patch.object(bootstrap,'parse_args',return_value=args),patch.object(bootstrap.subprocess,'run',side_effect=run),patch.object(bootstrap.subprocess,'Popen',return_value=child),patch.object(bootstrap,'register_night_watch',return_value=watch) as register,patch.object(bootstrap.urllib.request,'urlopen',side_effect=request),patch('builtins.input',side_effect=AssertionError('stdin read')),contextlib.redirect_stdout(output):
+            with patch.object(bootstrap,'ROOT',package),patch.object(bootstrap,'parse_args',return_value=args),patch.object(bootstrap.subprocess,'run',side_effect=run),patch.object(bootstrap.subprocess,'Popen',return_value=child),patch.object(bootstrap,'register_night_watch',return_value=watch) as register,patch.object(bootstrap.urllib.request,'urlopen',side_effect=request),patch('builtins.input',side_effect=AssertionError('stdin read')),patch.object(roster,'fenced',return_value=False),contextlib.redirect_stdout(output):
                 bootstrap.main()
             self.assertTrue((package/'data/service.json').is_file())
             self.assertEqual(output.getvalue().count(onboarding.EMOTE_PROMPT),1)
@@ -52,6 +52,39 @@ class FirstRunIntegration(unittest.TestCase):
             self.assertEqual(onboarding.emote_preferences(package/'data')['mode'],'unicode')
             self.assertFalse((package/'data/attachments/generated').exists())
             register.assert_called_once()
+
+    def test_a_board_is_not_started_from_inside_a_sandbox(self):
+        bootstrap=load_bootstrap()
+        with tempfile.TemporaryDirectory() as folder,patch.object(roster,'fenced',return_value=True),patch.object(bootstrap,'ROOT',Path(folder)):
+            with patch.object(bootstrap,'parse_args',return_value=bootstrap.parse_args(['Fresh project'])),patch.object(bootstrap.subprocess,'run') as run:
+                with self.assertRaisesRegex(SystemExit,'outside the sandbox'):bootstrap.main()
+            run.assert_not_called()
+            with patch.object(bootstrap,'parse_args',return_value=bootstrap.parse_args(['Fresh project','--anyway'])),patch.object(bootstrap.subprocess,'run',side_effect=ZeroDivisionError) as run:
+                with self.assertRaises(ZeroDivisionError):bootstrap.main()
+            run.assert_called_once()
+
+    def test_any_one_assistant_is_enough_and_no_desktop_session_is_set_up_unasked(self):
+        bootstrap=load_bootstrap()
+        with tempfile.TemporaryDirectory() as folder:
+            package=Path(folder)
+            python=package/'.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+            python.parent.mkdir(parents=True);python.write_bytes(b'local interpreter fixture')
+            calls=[]
+            def run(command,**kwargs):
+                calls.append(command)
+                if '--init-only' in command:project.initialize(package/'data','Fresh project')
+                return subprocess.CompletedProcess(command,0,stdout='',stderr='')
+            def request(url,**kwargs):
+                if not (package/'data/service.json').exists():raise OSError('Fresh listener')
+                return io.BytesIO((package/'data/project.json').read_bytes())
+            child=Mock(pid=12345);child.poll.return_value=None
+            output=io.StringIO();args=bootstrap.parse_args(['Fresh project','--port','8780','--language','en'])
+            with patch.object(bootstrap,'ROOT',package),patch.object(bootstrap,'parse_args',return_value=args),patch.object(bootstrap.subprocess,'run',side_effect=run),patch.object(bootstrap.subprocess,'Popen',return_value=child),patch.object(bootstrap.urllib.request,'urlopen',side_effect=request),patch.object(roster,'installed',return_value=['Gemini']),patch.object(roster,'fenced',return_value=False),contextlib.redirect_stdout(output):
+                bootstrap.main()
+        self.assertFalse([c for c in calls if any('patrol.py' in str(x) or 'onboarding.py' in str(x) for x in c)])
+        self.assertIn(['--language','en'],[c[c.index('--language'):][:2] for c in calls if '--language' in c])
+        self.assertIn('Gemini (agy) - Gemini leads.',output.getvalue())
+        self.assertNotIn('？',output.getvalue(),'optional parts are told, never asked')
 
     def test_first_run_reuses_registration_and_decline_without_child_commands(self):
         bootstrap=load_bootstrap()

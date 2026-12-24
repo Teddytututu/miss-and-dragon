@@ -1,13 +1,13 @@
 Command reference for the project assistants.
-For the collaboration overview, see “How it works” in the README.
+For an overview, see [Architecture](ARCHITECTURE.md).
 
 # Agent commands / 代理命令
 
-`task accept` requires `--owner-step`: what the owner still has to do after acceptance (it becomes an owner to-do naming the task), or `none`. A task whose status waits on the owner without such a to-do is reported to Claude. 验收必须写 `--owner-step`：还要用户做什么（自动进“需要你做的”），不用就写 `none`。
+`task accept` requires `--owner-step`: what the owner still has to do after acceptance (it becomes an owner to-do naming the task), or `none`. A task whose status waits on the owner without such a to-do is reported to the lead. 验收必须写 `--owner-step`：还要用户做什么（自动进“需要你做的”），不用就写 `none`。
 
-Claude reviews every delivered card before a patrol: accept, reject, or explicitly pass `--defer T001:reason` for each deferred card; the full reasons stay in the patrol record. Claude 巡检前逐张验收或退回已交卡，暂缓用 `--defer T001:原因`，原因随巡检保存。
+The lead reviews every delivered card before a patrol: accept, reject, or explicitly pass `--defer T001:reason` for each deferred card; the full reasons stay in the patrol record. 负责人巡检前逐张验收或退回已交卡，暂缓用 `--defer T001:原因`，原因随巡检保存。
 
-Use `scripts/agent.py` for assistant actions on the board. It selects the acting role (`--as Claude|GPT`) and data directory, and applies the underlying script's validation. Successful results and validation errors handled by this entry point return one JSON object:
+Use `scripts/agent.py` for assistant actions on the board. It selects the acting role (`--as Claude|GPT|Gemini`) and data directory, and applies the underlying script's validation. Successful results and validation errors handled by this entry point return one JSON object:
 
 ```json
 {"ok": true, "command": "task progress", "result": "...", "error": null}
@@ -23,7 +23,7 @@ For a refusal returned in this JSON format, `ok` is false, the exit code is 1 an
 python scripts/agent.py --as GPT wake
 ```
 
-`status` returns your assigned flow issues, active tasks and their parsed states, both assistants' last patrols, unanswered owner messages in your private chat, and pending night-watch events. Handle owner messages first, then events, then flow issues.
+`status` returns your assigned flow issues, active tasks and their parsed states, every assistant's last patrol, unanswered owner messages in your private chat, and pending night-watch events. Handle owner messages first, then events, then flow issues.
 
 It also returns `local_disk`: the available local volumes with `path`, `free_gib` and `total_gib`. The executor's first `status` each local calendar day posts one greeting in the discussion; repeated calls reuse that day's record. The lead acknowledges it with a reply or reaction.
 
@@ -32,7 +32,12 @@ It also returns `local_disk`: the available local volumes with `path`, `free_gib
 | Command | What it does | Wraps |
 |---|---|---|
 | `status` | Everything that needs you now | lifecycle, private chat, night watch |
-| `task ACTION ID [--title --when --node --status --wait --evidence --summary --node-summary --reason --owner-step]` | Lifecycle transition: `new`, `start`, `progress`, `block`, `queue`, `deliver`, `accept`, `reject`, `stop` | `task_flow.py` |
+| `task new TITLE --goal TEXT [--when TEXT --owner NAME --node TITLE]` | Register a task: takes the next number and writes its task file; the result names the number. The title is one line of at most 16 Chinese characters or 32 letters; without `--when` it can start now | `task_flow.py` |
+| `task ACTION ID [--when --status --wait --evidence --summary --node-summary --reason --owner-step]` | Lifecycle transition: `start`, `progress`, `block`, `queue`, `deliver`, `accept`, `reject`, `stop` | `task_flow.py` |
+| `decision add QUESTION --why TEXT --option A --option B [--recommend A --detail TEXT --page FILE --task ID]` | Put a decision on top of the owner's page: two to four choices, the reasons, the one you would pick | `decisions.py` |
+| `decision list` / `decision ack ID --next TEXT` | Read the answers; close an answered card by saying what was done | `decisions.py` |
+| `rule add TEXT --quote "the owner's words"` / `rule again ID [--note TEXT]` | Keep what the owner corrected, for every assistant; note that it happened again | `house_rules.py` |
+| `rule check ID --forbid PATTERN` / `rule list` / `rule drop ID` | Turn a rule into a check that holds a post back; read the rules; take one away | `house_rules.py` |
 | `check` | Flow issues assigned to you | `flow_check.py` |
 | `wake` | Quick actionable inbox with local image paths and pending questions | coordination, status |
 | `patrol NOTE --mood NAME [--every MIN]` | Record mood, acknowledge recent posts, archive expired items and register the next patrol | patrol, expiry |
@@ -40,17 +45,18 @@ It also returns `local_disk`: the available local volumes with `path`, `free_gib
 | `react MESSAGE_ID [EMOJI] [--off] [--enough]` / `react-owed` | Safe reaction or recent-post acknowledgment | `react.py`, coordination |
 | `dm [--reply TEXT]` | Read your private conversation with the owner, or reply | `private_chat.py` |
 | `counter RUN DONE TOTAL` | Update an experiment counter | `update_state.py` |
-| `file add --title --path --cat` / `file archive --title` | Add a report card, or move it to the processed area | overview `links` |
-| `todo add --what [--when --how --note]` / `todo done --what` | Add an owner to-do sticky note, or mark it done | overview `todo` |
+| `file add --title --path [--cat]` / `file archive --title` | Hang a file in the list of reports, or move it to the processed area. A file from the working folder is copied to the board with the pictures and pages it uses; add it again under the same title after it changed | overview `links` |
+| `todo list` / `todo add --what [--when --how --note]` / `todo done --what` | Read the owner's to-do sticky notes, add one, or mark one done | overview `todo` |
 | `events [--ack EXACT_ID --result TEXT]` | List events or record the handled outcome for exact IDs | night watch |
 | `ask TITLE BODY --kind KIND --option A --option B [--lean TEXT]` | Numbered question in today's exchange | coordination, exchange |
 | `answer ID TEXT` | Close one question addressed to this assistant | coordination, exchange |
 | `info TEXT` / `info TEXT --answer ID` | Ask or answer a factual question | coordination |
 | `decide TASK TEXT --why REASON` / `veto ID TEXT` | Record an execution choice or lead review | coordination |
-| `plan YYYY-MM-DD --at HH:MM --what TEXT [--kind TEXT]` | Upsert a dated schedule item | overview |
-| `progress LINE TEXT` / `tree NODE [--add-child TITLE --status todo\|doing\|done --summary TEXT --add-task ID --add-result TEXT]` | Update research progress and one result node | overview |
+| `plan [YYYY-MM-DD]` / `plan YYYY-MM-DD --at HH:MM --what TEXT [--kind TEXT]` | Read the schedule from today on or on one day, or set an item on a date | overview |
+| `about [--question TEXT --deliverable TEXT] [--call NAME]` | What the project is about and what should come out of it, and how the owner is called; without options it reads them | project settings |
+| `progress LINE TEXT` / `tree` / `tree NODE [--add-child TITLE --status todo\|doing\|done --summary TEXT --page FILE --add-task ID --add-result TEXT]` | Update research progress; print the whole tree; update one node or add one under it. `--page` is the report that opens from it | overview |
 | `finding TEXT [--task ID]` | Append a lead-owned conclusion | findings |
-| `retitle TASK TITLE` | Update a live task name within 16 characters, preserving its body and state | board, task |
+| `retitle TASK TITLE` | Update a live task name (16 Chinese characters or 32 letters), preserving its body and state | board, task |
 | `efficiency` | Question waits, blocked/returned work, stale state and owned GPU observations | overview |
 | `note TITLE BODY` | Append an update or answer in today's exchange | daily exchange |
 | `mood NAME [NOTE]` | Register this assistant's mood using an existing expression | overview mood |
@@ -78,9 +84,9 @@ python scripts/agent.py --as Claude --data-dir work/my-study packet cache-pilot 
 
 Categories for `file add --cat`: 研究, 学习, 事务, 界面与设计, 项目, 其他.
 
-`tree PARENT --add-child TITLE` creates a child beneath the uniquely matched parent, or updates its exact-title child on a retry. Status, summary, task and result options apply to that child. Existing parent fields and child descendants stay available. Multiple same-title children require choosing a distinct title first.
+`tree PARENT --add-child TITLE` creates a child beneath the uniquely matched parent, or updates its exact-title child on a retry. A new board starts with one node named after the project. Status, summary, page, task and result options apply to that child. Existing parent fields and child descendants stay available. Multiple same-title children require choosing a distinct title first.
 
-`tree 父节点 --add-child 子节点标题` 在唯一匹配的父节点下新增子节点，重试时复用同名子节点。状态、摘要、任务与结果选项作用于该子节点，原父节点字段和子树继续保留。同名子节点已有多项时，先为它们确定各自标题。
+`tree 父节点 --add-child 子节点标题` 在唯一匹配的父节点下新增子节点，重试时复用同名子节点。新看板的树上先有一个和项目同名的节点。状态、摘要、报告页、任务与结果选项作用于该子节点，原父节点字段和子树继续保留。同名子节点已有多项时，先为它们确定各自标题。
 
 `ask --kind` accepts `design`, `budget`, `conclusion`, `external`, `deletion`, or 设计、预算、结论、对外、删除. `file add` and `todo add` accept `--until` with an ISO date/time. Expiry archives cards and reminders while preserving referenced files. Past schedules use a complete ISO calendar date; relative demonstration dates keep their meaning.
 
@@ -91,7 +97,7 @@ Categories for `file add --cat`: 研究, 学习, 事务, 界面与设计, 项目
 - **Status text is for the owner.** Write `X/N · what is happening · 约 HH:MM`, at most 60 characters, in plain words. Only a trailing `· 约 HH:MM` segment counts as the forecast; a clock inside a sentence is ignored. Without a forecast, `progress` fills one in from the last twelve hours of the same counter. `flow_check` reports long statuses and internal process words.
 - **Nobody working on it means queued.** Use `task queue ID --when "condition"` instead of leaving a stalled row as running.
 - **Messages state results.** `say` refuses internal process words, identifiers, paths and hedging. Name experiments the way the owner does, give the result number and when the next result lands.
-- **Roles.** `new`, `accept`, `reject` and `stop` belong to the research lead (Claude). The executor (GPT) starts, progresses, blocks, queues and delivers.
+- **Roles.** `new`, `accept`, `reject` and `stop` belong to the lead: the first of Claude, GPT and Gemini who is on the board and installed. The others start, progress, block, queue and deliver. Whoever delivered a task does not review it, unless they are alone on the board.
 
 ## Stability checks / 稳定性检查
 
@@ -122,7 +128,7 @@ Before committing, stage the intended changes and run `python scripts/check_eol.
 ## Examples / 例子
 
 ```bash
-python scripts/agent.py --as Claude task new T012 --title "Same-budget comparison" --when "after T011" --node "Claim 3"
+python scripts/agent.py --as Claude task new "Same budget" --when "after T011" --goal "60 samples each, one table" --node "Claim 3"
 python scripts/agent.py --as GPT task start T012 --status "0/60 · generating · 约 23:00"
 python scripts/agent.py --as GPT task progress T012 --status "24/60 · generating"
 python scripts/agent.py --as GPT task deliver T012 --evidence attachments/T012/result.md
@@ -131,6 +137,8 @@ python scripts/agent.py --as GPT file add --title "Same-budget table" --path att
 python scripts/agent.py --as Claude todo add --what "Reply to the co-author" --when "after the exam"
 python scripts/agent.py --as GPT ask "Comparison budget" "Which sample pool should we use?" --kind design --option "Reuse the accepted pool" --option "Generate a new pool" --lean "Reuse the accepted pool"
 python scripts/agent.py --as Claude answer QUESTION_ID "Use the accepted pool."
+python scripts/agent.py --as Claude decision add "Which pool goes in the table?" --why "They differ by 4 points" --option "The accepted pool" --option "The new pool" --recommend "The accepted pool" --page attachments/T012/table.html
+python scripts/agent.py --as Claude rule add "Give the sample size next to every rate" --quote "a rate without its count tells me nothing"
 python scripts/agent.py --as GPT mood calm "Reviewing the comparison"
 ```
 

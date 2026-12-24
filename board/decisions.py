@@ -1,9 +1,9 @@
 """Owner decision cards with version-bound execution and artifact confirmation."""
 import json, math, re, secrets, sys, time
 from datetime import datetime
-from zoneinfo import ZoneInfo
 from pathlib import Path
 from . import storage,delivery
+from .project import ASSISTANTS
 
 
 def _rejected():
@@ -15,12 +15,13 @@ def stamp(now=None):
     return datetime.fromtimestamp(time.time() if now is None else now, None).isoformat(timespec='minutes')
 
 
-def policy(value):
-    """Local defaults remain stable; deployments can configure trusted identities."""
+def policy(value, lead=None):
+    """Who asks, chooses and carries out; a deployment can name its own. By default only the lead asks, and a card
+    that is already there counts whoever led that day."""
     custom = value.get('decision_policy', {})
     if not isinstance(custom, dict) or set(custom) - {'creators', 'chooser', 'executors'}:
         raise ValueError('决策角色配置需要creators、chooser和executors字段。')
-    result = dict(creators=['Claude'], chooser='owner', executors={'Claude': ['*'], 'GPT': ['*']})
+    result = dict(creators=[lead] if lead else list(ASSISTANTS), chooser='owner', executors={name: ['*'] for name in ASSISTANTS})
     result.update(custom)
     valid_name = lambda name: isinstance(name, str) and bool(name.strip()) and len(name) <= 80
     if (not isinstance(result['creators'], list) or not result['creators'] or
@@ -32,8 +33,8 @@ def policy(value):
     return result
 
 
-def authorize(value, actor, operation, role=None):
-    roles = policy(value)
+def authorize(value, actor, operation, role=None, lead=None):
+    roles = policy(value, lead)
     if operation == 'add':
         allowed = actor in roles['creators']
     else:
@@ -43,9 +44,9 @@ def authorize(value, actor, operation, role=None):
         raise ValueError('请使用决策配置指定的身份和角色执行此操作。')
 
 
-def add(value, title, why, options, *, detail='', recommend=None, task=None, page=None, now=None, actor='Claude'):
-    """Claude 出一张。value 是 overview.json 的内容（调用方负责加锁写回）。"""
-    authorize(value, actor, 'add')
+def add(value, title, why, options, *, detail='', recommend=None, task=None, page=None, now=None, actor='Claude', lead='Claude'):
+    """带头的那一位出一张。value 是 overview.json 的内容（调用方负责加锁写回）。"""
+    authorize(value, actor, 'add', lead=lead)
     title, why = str(title or '').strip(), str(why or '').strip()
     options = [str(o).strip() for o in options or [] if str(o).strip()]
     if not title or len(title) > 40:
@@ -93,7 +94,7 @@ def choose(root, actor, payload, *, now=None):
         if row.get('by') not in roles['creators']:
             raise Rejected('请选择配置中的出题人提交的决策。', 403)
         if row.get('acked_at'):
-            raise Rejected('Claude 已经照这个选择办了，改主意直接在讨论室说。', 409)
+            raise Rejected('已经照这个选择办了，改主意直接在讨论室说。', 409)
         if not 0 <= option < len(row.get('options', [])):
             raise Rejected('请选卡上的选项。', 400)
         if row.get('chosen') == option and row.get('note', '') == note.strip():

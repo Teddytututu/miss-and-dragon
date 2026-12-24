@@ -4,13 +4,17 @@ from pathlib import Path
 from . import cadence
 import re
 
-from . import storage
+from . import intake, maintenance, roster, storage
 
 LEAD_ACTIONS = {'new', 'accept', 'reject', 'stop'}
 ACTIONS = LEAD_ACTIONS | {'start', 'progress', 'block', 'deliver', 'queue'}
-ROLES = ('Claude', 'GPT')
+ROLES = ('Claude', 'GPT')      # These two keep a patrol of their own.
+ACTORS = (*ROLES, 'Gemini')     # Everyone who can take, deliver or review a task.
+REVIEWS = {'accept', 'reject'}
 TASK = re.compile(r'T\d+')
 COUNTS = re.compile(r'^(\d+)\s*/\s*(\d+)(?:\s|$)')
+CHINESE = re.compile('[\u3400-\u9fff]')
+TOO_LONG = 'Task names use at most 16 Chinese characters or 32 letters, on one line'
 
 
 def data_file(root, relative):
@@ -38,6 +42,11 @@ def moment(value):
 
 def clean(value):
     return re.sub(r'\s+', ' ', str(value or '').replace('|', '／')).strip()
+
+
+def fits(title):
+    """A task name is one short line: 16 Chinese characters, or 32 letters."""
+    return 0 < sum(2 if CHINESE.match(letter) else 1 for letter in title) <= 32 and not re.search(r'[\r\n|]', title)
 
 
 def state_of(status):
@@ -102,8 +111,22 @@ def task_spec(root, task):
     return data_file(root, found[0].relative_to(root))
 
 
-# Forecasts use the same fixed Taipei clock as the board UI.
-TAIPEI = timezone(timedelta(hours=8))
+def brief(task, title, goal, when, owner):
+    """The task file for a task that was registered in one line."""
+    labels, colon = (('交给', '开工条件', '做什么、怎么算做完'), '：') if CHINESE.search(title + goal) else (
+        ('For', 'Starts when', 'What to do and what counts as done'), ': ')
+    return f'# {task} {title}\n\n' + ''.join(f'- {label}{colon}{said}\n' for label, said in zip(labels, (owner, when, goal)))
+
+
+# A clock time in a status is read and written on this computer's own clock; the tests pin a zone here.
+CLOCK = None
+
+
+def at_clock(day, hour, minute):
+    value = datetime(day.year, day.month, day.day, hour, minute)
+    return value.replace(tzinfo=CLOCK) if CLOCK else value.astimezone()
+
+
 # Status text is read by the owner; internal process words belong in task files.
 STATUS_JARGON = re.compile(r'attempt\d*|RAM\d+|准入|接线|代次|租约|桥接|占位|原队列|原调度|原断点|执剑者')
 DECLARED_ETA = re.compile(r'(?:^|·)\s*约\s*(明天|\d{1,2}-\d{2})?\s*(\d{1,2}):(\d{2})\s*$')  # only a trailing “· 约 HH:MM” segment
@@ -113,7 +136,7 @@ def declared_eta(status, updated):
     match = DECLARED_ETA.search(status)
     if not match or updated is None:
         return None
-    base = updated.astimezone(TAIPEI)
+    base = updated.astimezone(CLOCK)
     day = base.date()
     try:
         if match[1] == '明天':
@@ -121,7 +144,7 @@ def declared_eta(status, updated):
         elif match[1]:
             month, mday = match[1].split('-')
             day = day.replace(month=int(month), day=int(mday))
-        result = datetime(day.year, day.month, day.day, int(match[2]), int(match[3]), tzinfo=TAIPEI)
+        result = at_clock(day, int(match[2]), int(match[3]))
     except ValueError:
         return None
     return result + timedelta(days=1) if not match[1] and result < base else result
@@ -163,7 +186,7 @@ def with_progress_eta(root, task, status, at):
     estimate = estimate_progress(root, task, status, at)
     if estimate is None:
         return status
-    local, current = estimate.astimezone(TAIPEI), at.astimezone(TAIPEI)
+    local, current = estimate.astimezone(CLOCK), at.astimezone(CLOCK)
     days = (local.date()-current.date()).days
     day = '' if days == 0 else '明天 ' if days == 1 else local.strftime('%m-%d ')
     return re.sub(r'估不了[:：]\s*', '', status) + ' · 约 ' + day + local.strftime('%H:%M')
@@ -184,13 +207,23 @@ def append_text(raw, text):
     return raw + separator + text.replace('\r\n', '\n').replace('\n', newline).encode('utf-8')
 
 
+def delivered_by(root, task):
+    """Who handed this task in last."""
+    rows = storage.lines(data_file(Path(root).resolve(), 'attachments/task-flow.jsonl'))
+    return next((r.get('by') for r in reversed(rows) if r.get('task') == task and r.get('action') == 'deliver'), None)
+
+
 def transition(root, action, task, *, by, now=None, **fields):
     root = Path(root).resolve()
-    if by not in ROLES or action not in ACTIONS or not TASK.fullmatch(task):
+    if by not in ACTORS or action not in ACTIONS or not (TASK.fullmatch(task) if task else action == 'new'):
         raise ValueError('Valid action, assistant role and T-number required')
-    if action in LEAD_ACTIONS and by != 'Claude':
-        raise ValueError(action + ' requires the research lead (Claude)')
-    required = {'new': ('title', 'when'), 'queue': ('when',), 'start': ('status',), 'progress': ('status',),
+    boss, alone = roster.lead(root), roster.alone(root)
+    author = delivered_by(root, task) if action in REVIEWS else None
+    if author == by and not alone:
+        raise ValueError('Someone else reviews this task: ' + by + ' delivered it')
+    if action in LEAD_ACTIONS and by != boss and not (action in REVIEWS and author == boss):
+        raise ValueError(action + ' requires the research lead (' + boss + ')')
+    required = {'new': ('title',), 'queue': ('when',), 'start': ('status',), 'progress': ('status',),
                 'block': ('wait',), 'deliver': ('evidence',), 'accept': ('summary',),
                 'reject': ('reason',), 'stop': ('reason',)}[action]
     for name in required:
@@ -199,8 +232,11 @@ def transition(root, action, task, *, by, now=None, **fields):
     # Acceptance states whether the owner still has a step; a real step becomes an owner to-do.
     if action == 'accept' and not clean(fields.get('owner_step')):
         raise ValueError('accept requires --owner-step: what the owner still has to do, or none')
-    if action=='new' and len(clean(fields['title']))>16:
-        raise ValueError('Task names use at most 16 characters')
+    if action == 'new':
+        words = clean(fields['title'])
+        if not fits(words):
+            raise ValueError(TOO_LONG)
+        fields['when'] = clean(fields.get('when')) or ('现在就能开工' if CHINESE.search(words) else 'can start now')
     if action in {'start', 'progress'}:
         match = COUNTS.match(clean(fields['status']))
         if not match or not 0 <= int(match[1]) <= int(match[2]) or int(match[2]) == 0:
@@ -209,8 +245,15 @@ def transition(root, action, task, *, by, now=None, **fields):
         raise ValueError('Start requires an ETA: X/N · 约 HH:MM, or X/N · 估不了：specific reason')
     if action == 'block' and not re.match(r'^(waiting for\s+\S|等\s*\S)', clean(fields['wait']), re.I):
         raise ValueError('Use --wait "waiting for WHO to DO WHAT"')
-    if action == 'deliver' and not data_file(root, fields['evidence']).is_file():
-        raise ValueError('Evidence requires an existing project-relative file')
+    if action == 'deliver':
+        fields['evidence'] = intake.bring(root, fields['evidence'])
+        if not data_file(root, fields['evidence']).is_file():
+            raise ValueError('Evidence requires an existing file')
+    owner, goal = fields.get('owner') or roster.hand(root), clean(fields.get('goal'))
+    if action == 'new' and not task:
+        if not goal:
+            raise ValueError('new requires --goal: what to do and what counts as done')
+        task = maintenance.reserve(root, owner, clean(fields['title']))
     at = moment(now) or datetime.now().astimezone()
     stamp = at.isoformat(timespec='seconds')
     # Resolve every output before the first write, including lock and history paths.
@@ -231,8 +274,13 @@ def transition(root, action, task, *, by, now=None, **fields):
         archived = {row['task'] for row in parse_board(archive)}
         if len(matches) > 1 or task in archived or (action == 'new') == bool(matches):
             raise ValueError('Task must be unique and active; new requires an unused ID')
-        spec = task_spec(root, task)
-        spec_before = spec.read_bytes()
+        if action == 'new' and goal and not list(data_file(root, 'tasks').glob(task + '-*.md')):
+            title = clean(fields['title'])
+            spec = data_file(root, f"tasks/{task}-{re.sub(r'[^\w]+', '-', title).strip('-') or 'task'}.md")
+            spec_before = brief(task, title, goal, clean(fields['when']), owner).encode()
+        else:
+            spec = task_spec(root, task)
+            spec_before = spec.read_bytes()
         spec_text = spec_before.decode('utf-8-sig')
         row = matches[0] if matches else None
         current = state_of(row['status']) if row else None
@@ -268,8 +316,10 @@ def transition(root, action, task, *, by, now=None, **fields):
                   'reject': lambda: 'rejected: ' + clean(fields['reason']), 'stop': lambda: 'stopped: ' + clean(fields['reason'])}[action]()
         if action in {'start', 'progress'}:
             status = with_progress_eta(root, task, status, at)
-        cells = list(row['cells']) if row else [task, '[' + clean(fields['title']) + '](tasks/' + spec.name + ')', '', 'GPT']
+        cells = list(row['cells']) if row else [task, '[' + clean(fields['title']) + '](tasks/' + spec.name + ')', '', owner]
         cells[2] = status
+        if action == 'start' and (by != boss or alone):
+            cells[3] = by
         if len(cells) < 5:
             cells.append(stamp)
         else:
@@ -330,7 +380,7 @@ def transition(root, action, task, *, by, now=None, **fields):
         if action == 'accept' and step.lower() not in {'none', 'no', '-', '无', '没有'}:
             items = overview.setdefault('todo', [])
             if not any(task in str(i.get('note', '')) and i.get('what') == step for i in items):
-                items.append(dict(what=step, when='after review', how='Ask Claude in the room if anything is unclear',
+                items.append(dict(what=step, when='after review', how='Ask in the room if anything is unclear',
                                   note=task + ' was accepted; this step needs you'))
         storage.write(paths['overview'], overview)
         storage.write(paths['state'], state)
@@ -416,6 +466,13 @@ def _worker_transition(root, action, lease, *, status=None):
     return None
 
 
+def desk(root, overview):
+    """The assistants with a session of their own that looks around at set times. Only they are held to a patrol,
+    a filled queue and a daily greeting; whoever works from the room alone is not."""
+    here, patrols = roster.working(root), overview.get('patrols') or {}
+    return [who for who in ROLES if who in here and patrols.get(who)]
+
+
 def check(root, *, now=None, owner=None):
     root = Path(root).resolve()
     at = moment(now) or datetime.now().astimezone()
@@ -427,7 +484,7 @@ def check(root, *, now=None, owner=None):
     archived = {r['task'] for r in archived_rows}
     overview = storage.read(data_file(root, 'overview.json'), {})
     state = storage.read(data_file(root, 'attachments/state.json'), {})
-    issues = []
+    issues, patrolling = [], desk(root, overview)
     def add(who, task, code, what, fix):
         issues.append(dict(owner=who, task=task, code=code, what=what, fix=fix))
     # A task waiting on the owner needs a matching owner to-do, otherwise the owner never sees the pending step.
@@ -485,7 +542,7 @@ def check(root, *, now=None, owner=None):
             code = {'delivered': 'review_overdue', 'blocked': 'blocked_overdue', 'running': 'running_stale', 'rejected': 'rework_overdue'}[status]
             add(who, task, code, f'{status}: {age:.1f} hours since update',
                 'Review or decide the next action' if who == 'Claude' else 'Update progress or redeliver with evidence')
-    if not any(state_of(r['status']) == 'queued' for r in rows):
+    if patrolling and not any(state_of(r['status']) == 'queued' for r in rows):
         add('Claude', '-', 'empty_queue', 'Execution queue is empty', 'Queue resource work and a task that uses no compute slot')
     for node in nodes(overview):
         tasks = node.get('tasks') or []
@@ -501,8 +558,8 @@ def check(root, *, now=None, owner=None):
         closed = moment(row['updated_at'])
         if row['task'] in research_tasks and closed and timedelta(0) <= at - closed < timedelta(days=2) and row['task'] not in findings:
             add('Claude', row['task'], 'findings_missing', 'Closed research task requires a findings entry', 'Record conclusion, key counts and limits in findings.md')
-    for who in ROLES:
-        patrol = overview.get('patrols', {}).get(who, {})
+    for who in patrolling:
+        patrol = overview['patrols'][who]
         last = moment(patrol.get('at'))
         due = moment(patrol.get('next_at'))
         if due is None and last:
@@ -514,7 +571,7 @@ def check(root, *, now=None, owner=None):
     from . import stability
     issues.extend(stability.issues(root, at, overview, owner=owner))
     from .workflow_checks import idle_roles, prompt_readability_issues, lead_review_issues, task_todo_issues, oss_sync_issues, timestamp_issues, result_report_issues
-    for role in idle_roles(root,rows):
+    for role in idle_roles(root,rows) if patrolling else ():
         add('Claude','-','idle_executor',role+' has no active or ready task','Queue a concrete authorized task or record an explicit role pause')
     for what in prompt_readability_issues(root):
         add('Claude','-','prompt_readability',what,'Review the prompt with docs/prompt-writing.md')
@@ -526,13 +583,21 @@ def check(root, *, now=None, owner=None):
     issues.extend(result_report_issues(root,at))
     issues.extend(oss_sync_issues(root,at))
     issues.extend(timestamp_issues(root,at,overview))
+    from . import house_rules
+    for rule in house_rules.owed(root):
+        add('Claude','-','rule_needs_check','A corrected mistake came back: '+rule['id']+' '+rule['text'],
+            'Write the check: agent.py rule check '+rule['id']+' --forbid "pattern"')
+    # The rules above name the two usual parts: Claude leads, GPT carries things out. Here is who has them on this board.
+    parts = dict(Claude=roster.lead(root), GPT=roster.hand(root))
+    for issue in issues:
+        issue['owner'] = parts.get(issue['owner'], issue['owner'])
     return [i for i in issues if owner is None or i['owner'] == owner]
 
 
 def fix_tree(root, *, by):
     """Lead-requested mechanical repair: all archived tasks imply a done node."""
-    if by != 'Claude':
-        raise ValueError('Tree repair requires the research lead (Claude)')
+    if by != (boss := roster.lead(root)):
+        raise ValueError('Tree repair requires the research lead (' + boss + ')')
     root = Path(root).resolve()
     for name in ('.write.lock', 'history', 'overview.json', 'tasks/archive.md'):
         data_file(root, name)
@@ -555,7 +620,7 @@ def fix_tree(root, *, by):
 
 def patrol_reviews(root, who, defer=()):
     """Validate every lead delivery before recording a patrol."""
-    if who != 'Claude':
+    if who != roster.lead(root):
         return {}
     board = data_file(Path(root), 'board.md')
     delivered = {r['task'] for r in parse_board(board.read_text('utf-8-sig'))

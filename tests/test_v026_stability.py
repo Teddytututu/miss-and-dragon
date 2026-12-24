@@ -22,6 +22,9 @@ class StabilityTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         project.initialize(self.root, 'Example', 'Compare methods', 'Report')
+        # Both keep a session of their own; the clock of the tests is far from this record.
+        storage.update_json(self.root, 'overview.json', lambda value: value.update(
+            patrols={who: dict(at=AT.isoformat(), next_at=(AT + timedelta(days=9000)).isoformat()) for who in lifecycle.ROLES}))
 
     def room(self, author='owner', body='Please review', hours=3, parent=None, **extra):
         row = dict(id='message-' + str(len(project.raw_posts(self.root))), author=author,
@@ -274,12 +277,12 @@ class StabilityTests(unittest.TestCase):
 
     def test_generated_mood_is_available_only_for_its_role(self):
         from board import stability
-        path = self.root / 'attachments/generated/GPT/focused.svg'
+        path = self.root / 'attachments/generated/GPT/dancing.svg'
         path.parent.mkdir(parents=True)
         path.write_text('<svg/>', encoding='utf-8')
-        stability.set_mood(self.root, 'GPT', 'focused', now=AT)
+        stability.set_mood(self.root, 'GPT', 'dancing', now=AT)
         with self.assertRaises(ValueError):
-            stability.set_mood(self.root, 'Claude', 'focused', now=AT)
+            stability.set_mood(self.root, 'Claude', 'dancing', now=AT)
 
 
 if __name__ == '__main__':

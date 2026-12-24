@@ -1,12 +1,12 @@
 """Observable assistant setup, distinct from a running HTTP service."""
 from pathlib import Path
-from . import storage, provider_bridge, scheduler, project, assets
+from . import storage, provider_bridge, scheduler, project, assets, moods, roster
 import shutil, subprocess
 NAMES=('avatar','calm','surprised','wink','smile','shy','teary')
-EMOTE_PROMPT='要不要加 B 站表情？默认使用 Unicode 表情。'
+EMOTE_PROMPT='可选，默认不装：B 站表情。'
 EMOTE_GUIDE='docs/local-emotes.md'
-VOICE_PROMPT='要不要开启语音朗读（需要 NVIDIA 显卡、显存至少 6 GiB、磁盘余量至少 10 GiB）'
-NIGHT_WATCH_PROMPT='要不要装守夜人（每 10 分钟查一次，可随时关）'
+VOICE_PROMPT='可选，默认不开：语音朗读（需要 NVIDIA 显卡、显存至少 6 GiB、磁盘余量至少 10 GiB）。'
+NIGHT_WATCH_PROMPT='可选，默认不装：守夜人（每 10 分钟查一次看板，可随时关）。'
 VOICE_PROJECT_URL='https://github.com/FunAudioLLM/CosyVoice'
 VOICE_INSTALL_URL='https://github.com/FunAudioLLM/CosyVoice#installation'
 VOICE_LICENSE='Apache-2.0'
@@ -185,19 +185,14 @@ def configure_night_watch(root,choice=None):
 
 
 def bundled_artwork():
-    """Bundled original character pictures (PNG, or the SVG fallback) make setup independent of image generation."""
-    import xml.etree.ElementTree as ET
+    """The bundled stickers make setup independent of image generation."""
     rows=[]
     for role in ['Claude','GPT']:
-        name=assets.avatars().get(role,{}).get('file','');path=assets.ROOT/'board/art'/name
-        if not path.is_file():
-            name='avatar-'+role.lower()+'.svg';path=assets.ROOT/'board/art'/name
-        valid=False
+        path=moods.bundled(role,'avatar');valid=False
         try:
-            if path.suffix=='.png':valid=path.is_file() and path.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
-            else:valid=path.is_file() and path.suffix=='.svg' and ET.parse(path).getroot().tag.endswith('svg')
-        except (OSError,ValueError,ET.ParseError):pass
-        rows.append(dict(role=role,file='board/art/'+name,valid=valid,reason='original bundled character art'))
+            head=path.read_bytes()[:12] if path else b'';valid=head[:4]==b'RIFF' and head[8:]==b'WEBP'
+        except OSError:pass
+        rows.append(dict(role=role,file='board/stickers/'+path.name if path else '',valid=valid,reason='bundled character pictures'))
     return dict(mode='bundled',expected=len(rows),valid=sum(row['valid'] for row in rows),files=rows)
 
 
@@ -229,8 +224,8 @@ def status(root,agent):
     art=bundled_artwork();quota=storage.read(Path(root)/'attachments/agents.json',{}).get(agent,{})
     native=provider_bridge.controls(root).get(agent,{})
     all_posts=project.all_posts(root);posts=[p for p in all_posts if p['author']==agent and project.session_message(p)]
-    counterpart='Claude' if agent=='GPT' else 'GPT'
-    targets={p['id'] for p in all_posts if p['author']==counterpart and project.session_message(p)}
+    others=[name for name in roster.present(root) if name!=agent];counterpart=others[0] if others else None
+    targets={p['id'] for p in all_posts if counterpart and p['author']==counterpart and project.session_message(p)}
     reactions=storage.lines(Path(root)/'attachments/discussion/reactions.jsonl')
     goal=native.get('goal',{});patrol=native.get('patrol',{})
     valid_goal=bool(goal.get('thread_id') and goal.get('status') in ['active','complete'])
@@ -243,13 +238,15 @@ def status(root,agent):
     checks=dict(artwork=art['expected']==art['valid'],quota=bool(quota.get('updated_at') and quota.get('source')),
                 native_control=valid_goal or agent=='Claude' and valid_patrol,
                 patrol=valid_patrol,
-                opening=bool(posts),reply=any(p.get('parent_id') in targets for p in posts),
-                reaction=any(mid in targets and actor==agent for mid,actor,emoji in active))
+                opening=bool(posts))
+    if counterpart:                                     # With nobody else on the board there is nobody to answer.
+        checks.update(reply=any(p.get('parent_id') in targets for p in posts),
+                      reaction=any(mid in targets and actor==agent for mid,actor,emoji in active))
     return dict(agent=agent,artwork=art,generated_artwork=artwork(root,agent),emotes=emote_preferences(root),quota_reported=checks['quota'],native_control=checks['native_control'],
                 checks=checks,pending=[k for k,v in checks.items() if not v],complete=all(checks.values()),
                 local_ready=all(value for name,value in checks.items() if name not in ['reply','reaction']),
                 waiting_on=counterpart if not targets else None,
-                next=('Finish independent setup, then await '+counterpart+' actual session message for reply and reaction' if not targets else 'Complete pending setup steps using actual session messages and native controls'))
+                next=('Finish independent setup, then await '+counterpart+' actual session message for reply and reaction' if counterpart and not targets else 'Complete pending setup steps using actual session messages and native controls'))
 
 def prepare(root,agent):
     scheduler.report(root,agent,**provider_bridge.quota(root,agent))

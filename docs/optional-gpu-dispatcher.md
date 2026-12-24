@@ -2,7 +2,7 @@
 
 [简体中文](optional-gpu-dispatcher.zh-CN.md) · [Project overview](../README.md)
 
-Tell Claude which server is available and the resource limits agreed with its users. She selects the experiments to run. GPT can then build or connect that deployment's dispatcher, which starts approved jobs when resources are available.
+Tell the lead (the first of the three who is there; Claude when all are) which server is available and the resource limits agreed with its users. The lead selects the experiments to run. The executor, for example GPT, can then build or connect that deployment's dispatcher, which starts approved jobs when resources are available.
 
 This is an optional deployment recipe. The board supplies task records, a local queue runner and progress events; the remote dispatcher follows the server's actual access and resource rules.
 

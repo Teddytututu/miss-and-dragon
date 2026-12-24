@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>概率论第六章讲义：随机变量</title><style>
+:root{--bg:#f6f1ee;--paper:#fffdfb;--ink:#493641;--muted:#7a6170;--line:#e6d6dc;--accent:#c2477a;--wash:#f6e3ea}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 'Segoe UI','Microsoft YaHei',sans-serif}
+main{max-width:960px;margin:auto;padding:36px 32px 70px}
+header.top{margin:0 0 22px}h1{font:700 32px/1.4 'KaiTi','STKaiti',Georgia,serif;margin:6px 0 6px}.sub{color:var(--muted);margin:0}
+section{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:24px 28px;margin:0 0 20px}
+h2{font:700 22px/1.5 'KaiTi','STKaiti','Microsoft YaHei',serif;margin:0 0 10px}h3{font-size:17px;margin:20px 0 4px}
+p{margin:6px 0 12px}p.claim{font-size:18px}p.claim b{color:var(--ink)}
+figure{margin:8px 0 14px}figure svg,figure img{width:100%;height:auto;display:block;border-radius:6px}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:4px}.ft{font-weight:700;margin:16px 0 2px}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:6px 0 14px}th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}tbody tr:nth-child(odd){background:#faf3f5}td small{display:block;color:var(--muted)}
+dl.terms{display:grid;grid-template-columns:8em 1fr;gap:6px 14px;margin:8px 0}dl.terms dt{font-weight:700;color:var(--accent)}dl.terms dd{margin:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.next{border-left:4px solid var(--accent);padding:2px 0 2px 16px;margin:14px 0}
+details{margin:10px 0}summary{cursor:pointer;color:var(--accent);font-weight:600}
+@media(max-width:720px){main{padding:18px 12px 50px}section{padding:18px 16px}.two{grid-template-columns:1fr}dl.terms{grid-template-columns:1fr}h1{font-size:26px}}
+math{font-size:1.15em}</style></head><body><main><header class="top"><h1>概率论第六章讲义：随机变量</h1><p class="sub">演示数据，全是编的</p></header><section><h2>随机变量是什么</h2><p class="claim"><b>随机变量给每个结果配一个数。</b>抛三枚硬币，记正面有几枚，这个数就是随机变量 X。八种结果一样可能，数一数就得到下面这张表。</p><table><thead><tr><th>正面几枚</th><th>0</th><th>1</th><th>2</th><th>3</th></tr></thead><tbody><tr><td>概率</td><td>1/8</td><td>3/8</td><td>3/8</td><td>1/8</td></tr></tbody></table></section><section><h2>期望和方差</h2><p class="claim"><b>期望是每个值乘上它的概率，再加起来。</b>方差看取值散得有多开：先求平方的期望，再减掉期望的平方。</p><p>E[X] = 0×<math><mfrac><mn>1</mn><mn>8</mn></mfrac></math> + 1×<math><mfrac><mn>3</mn><mn>8</mn></mfrac></math> + 2×<math><mfrac><mn>3</mn><mn>8</mn></mfrac></math> + 3×<math><mfrac><mn>1</mn><mn>8</mn></mfrac></math> = 1.5</p><p>Var(X) = E[X²] − (E[X])² = 3 − 2.25 = 0.75</p></section><section><h2>三道例题</h2><p class="claim"><b>先自己算，再点开答案。</b>三道都用上面两个定义就够。</p><h3>一颗骰子掷一次，点数的期望是多少？</h3><details><summary>答案</summary><p>(1+2+3+4+5+6)÷6 = 3.5。期望不一定是掷得出来的点数。</p></details><h3>五颗糖里有两颗草莓味，随手拿两颗，草莓味的期望是几颗？</h3><details><summary>答案</summary><p>每一颗是草莓味的概率都是 2/5，两颗加起来是 0.8 颗。</p></details><h3>公交车每十分钟一班，随便什么时候到站，平均要等多久？</h3><details><summary>答案</summary><p>等的时间在 0 到 10 分钟之间均匀分布，平均 5 分钟，方差是 100÷12，约 8.3。</p></details></section></main></body></html>

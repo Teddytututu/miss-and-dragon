@@ -1,9 +1,18 @@
 """Adapted frozen ETA regressions; all project/task examples are fictional."""
 import copy,json,tempfile,unittest
+from datetime import timedelta,timezone
 from pathlib import Path
 from board import task_eta as e
 TEST_ROOT=Path(__file__).resolve().parents[1]/'work/tests'
 TEST_ROOT.mkdir(parents=True,exist_ok=True);tempfile.tempdir=str(TEST_ROOT)
+
+def setUpModule():
+    # The clock times below are written in one zone; the computer running them may be in another.
+    e.TZ = timezone(timedelta(hours=8))
+
+def tearDownModule():
+    e.TZ = None
+
 class EtaTests(unittest.TestCase):
  def rows(self):return [dict(at=t,done=d,total=100,active=True,phase='p') for t,d in [(0,0),(900,10),(1800,20),(2700,30),(3600,40)]]
 

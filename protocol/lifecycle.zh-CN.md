@@ -2,7 +2,7 @@
 
 [English](lifecycle.md)
 
-研究负责人使用既有 Claude 身份，执行助手使用 GPT 身份；角色语气与工作权限分别维护。状态统一通过 `scripts/task_flow.py` 流转，每日周期任务的状态格按当天实际情况更新。
+负责人是在看板上、也装好了的第一位，顺序是 Claude、GPT、Gemini；其余的是执行助手，看板上只有一位时两样都归它。角色语气与工作权限分别维护。状态统一通过 `scripts/task_flow.py` 流转，每日周期任务的状态格按当天实际情况更新。
 
 ```
 新建（负责人）→ 排队 → 在跑 ⇄ 卡住 → 已交 → 通过（负责人，归档）
@@ -12,23 +12,23 @@
 
 | 命令 | 身份 | 必填内容 | 结果 |
 | --- | --- | --- | --- |
-| new | 负责人 | title、when；可选 node | 登记已有任务文件与开工条件 |
+| new | 负责人 | title、when、goal；可选 owner、node | 拿下一个编号，写好任务文件，登记开工条件 |
 | start | 执行助手 | status，以 X/N 开头 | 从排队、卡住、退回开工，节点进入 doing |
 | progress | 执行助手 | status，以 X/N 开头 | 更新在跑任务，0 ≤ X ≤ N，N > 0 |
 | block | 两方 | wait，写清等谁做什么 | 登记依赖后继续其他已授权工作 |
-| deliver | 执行助手 | evidence | 在跑、卡住、退回任务提交已有证据文件 |
+| deliver | 执行助手 | evidence | 在跑、卡住、退回任务提交已有的成果文件；工作文件夹里的会收一份进看板 |
 | reject | 负责人 | reason | 退回已交任务，写清修改目标与验收标准 |
 | accept | 负责人 | summary；可选 node-summary | 通过并归档，更新结果树 |
 | stop | 负责人 | reason；可选 node-summary | 停止活跃任务并归档，更新结果树 |
 
-负责人也可执行实现阶段的流转。负责人专属命令对 GPT 身份返回权限错误。脚本运行在可信本地工作区；`--by` 记录角色并检查流程权限，操作系统负责账号认证与文件访问。
+负责人也可执行实现阶段的流转。负责人专属命令对别的身份返回权限错误。脚本运行在可信本地工作区；`--by` 记录角色并检查流程权限，操作系统负责账号认证与文件访问。
 
 ## 使用
 
-先写 `data/tasks/T001-example.md`，包含目标、起因、开工条件、适用的结果树节点、工作项、验收标准和约束。`--data-dir` 默认为 `data/`；证据路径相对该目录，节点标题对应唯一已有节点。
+`new` 不写编号，就拿下一个空着的编号，再用 `--goal` 里“做什么、怎么算做完”写好任务文件，编号在返回结果里。活比较大时，先用 `scripts/task_number.py` 留一个编号，自己写 `data/tasks/T001-example.md`，包含目标、起因、开工条件、适用的结果树节点、工作项、验收标准和约束，再带着编号登记。`--data-dir` 默认为 `data/`；证据写相对该目录或工作文件夹的路径，节点标题对应唯一已有节点。
 
 ```sh
-python scripts/task_flow.py new T001 --by Claude --title "比较方法" --when "输入齐全" --node "比较结果"
+python scripts/task_flow.py new --by Claude --title "比较方法" --when "输入齐全" --goal "六组都比完，每组有数" --node "比较结果"
 python scripts/task_flow.py start T001 --by GPT --status "0/6 · 约 18:00"
 python scripts/task_flow.py progress T001 --by GPT --status "3/6 · 约18:00"
 python scripts/task_flow.py block T001 --by GPT --wait "等研究负责人审阅输入"
@@ -71,6 +71,6 @@ GPT 读取 `attachments/night-watch/events.json`，处理事件、检查自己�
 
 ## Progress forecasts / 进度预计
 
-Start with `X/N · 约 HH:MM` or `X/N · 估不了：specific reason`. Forecasts use the board's Taipei clock; `约 明天 HH:MM` and `约 MM-DD HH:MM` express later dates. Progress without an explicit “约” uses this counter's recorded speed over the last twelve hours. A counter reset starts a new phase. Speed-based forecasts replace an estimation-exception prefix while keeping the explanation.
+Start with `X/N · 约 HH:MM` or `X/N · 估不了：specific reason`. Forecasts use this computer's own clock; `约 明天 HH:MM` and `约 MM-DD HH:MM` express later dates. Progress without an explicit “约” uses this counter's recorded speed over the last twelve hours. A counter reset starts a new phase. Speed-based forecasts replace an estimation-exception prefix while keeping the explanation.
 
 Flow checks report `eta_missing`, `eta_overdue` after thirty minutes, `counter_complete`, and `eta_invalid` for malformed dates. Completing a phase calls for delivery or a new phase counter. The compact UI allows sixteen Unicode code points and prefers an explicit status clock over a placeholder timing condition. Authenticated roles, evidence paths, archives, worker identities and review transitions retain the lifecycle rules above.

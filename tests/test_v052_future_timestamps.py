@@ -13,7 +13,7 @@ class FutureTimestamps(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         project.initialize(self.root, 'Example', 'Compare methods', 'Report')
-        self.now = datetime(2030, 1, 2, 12, tzinfo=lifecycle.TAIPEI)
+        self.now = datetime(2030, 1, 2, 12).astimezone()      # The computer's own clock, as in the files.
 
     def write(self, relative, text, age=0):
         path = self.root / relative

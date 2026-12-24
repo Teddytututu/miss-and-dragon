@@ -1,6 +1,6 @@
-
+/* Bounded, local Markdown subset. Every source character enters a text node. */
 window.RoomMarkdown = (() => {
-  const MAX = 6000;
+  const MAX = 20000;
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -13,16 +13,21 @@ window.RoomMarkdown = (() => {
     try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && url.hostname ? url.href : null; }
     catch (_) { return null; }
   }
-  function mentions(target, value, opts) {
+  function mentionContext(opts) {
     const aliases = new Map();
     for (const a of opts.accounts || []) {
       aliases.set(a.id.toLowerCase(), a.id);
       if (a.display_name) aliases.set(a.display_name.toLowerCase(), a.id);
     }
-    if (aliases.has('owner')) aliases.set('owner', 'owner');
-    if (!aliases.size) { text(target, value); return; }
+    if (!aliases.size) return {aliases, re:null};
     const names = [...aliases.keys()].sort((a,b) => b.length-a.length).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
     const re = new RegExp('(^|[^\\w@./:+%\\-])@('+names+')(?![\\w@]|[.+\\-][a-z0-9])', 'gi');
+    return {aliases, re};
+  }
+  function mentions(target, value, opts) {
+    if (!value.includes('@')) { text(target, value); return; }
+    const {aliases, re} = opts.mentions || (opts.mentions = mentionContext(opts));
+    if (!re) { text(target, value); return; }
     let end = 0;
     for (const match of value.matchAll(re)) {
       const start = match.index + match[1].length;
@@ -70,7 +75,7 @@ window.RoomMarkdown = (() => {
   function codeBlock(source, language) {
     language = /^[a-z0-9_+-]{1,24}$/i.test(language) ? language.toLowerCase() : '';
     const box = el('div', 'room-code'), bar = el('div', 'room-code-bar');
-    const copy = el('button', 'room-code-copy', '复制'); copy.type = 'button'; copy.setAttribute('aria-label','复制代码');
+    const copy = el('button', 'room-code-copy', '复制'); copy.type = 'button'; copy.setAttribute('data-ui',''); copy.setAttribute('aria-label','复制代码');
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(source); copy.textContent = '已复制'; }
       catch (_) { copy.textContent = '请选择代码复制'; }
@@ -102,7 +107,7 @@ window.RoomMarkdown = (() => {
           const tr = el('tr'), row = cells(lines[i++]);
           labels.forEach((_, index) => { const td=el('td'); inline(td,row[index] || '',opts); tr.append(td); }); body.append(tr);
         }
-        table.append(head,body); wrap.tabIndex=0; wrap.setAttribute('aria-label','表格，可横向滚动'); wrap.append(table); target.append(wrap); continue;
+        table.append(head,body); wrap.tabIndex=0; wrap.setAttribute('aria-label','表格，可横向滚动'); wrap.setAttribute('data-ui',''); table.setAttribute('data-no-i18n',''); wrap.append(table); target.append(wrap); continue;
       }
       const heading = line.match(/^ {0,3}(#{1,6})\s+(.+)$/);
       if (heading) { const h=el('h'+Math.min(6,heading[1].length+2)); inline(h,heading[2],opts); target.append(h); i++; continue; }
@@ -126,8 +131,10 @@ window.RoomMarkdown = (() => {
   }
   function render(source, opts={}) {
     const root=el('div','room-body room-markdown'), value=String(source || '').slice(0,MAX).replace(/\r\n?/g,'\n');
-    blocks(root,value.split('\n'),opts);
-    if(String(source || '').length>MAX)root.append(el('p','room-render-limit','显示前 6000 字'));
+    // One matcher per message, shared by tables and inline spans; never retained
+    // across account or identity changes. Ordinary text needs no matcher at all.
+    blocks(root,value.split('\n'),{accounts:opts.accounts, me:opts.me, mentions:null});
+    if(String(source || '').length>MAX){const limit=el('p','room-render-limit','显示前 20000 字');limit.setAttribute('data-ui','');root.append(limit);}
     return root;
   }
   return {render, safeURL};

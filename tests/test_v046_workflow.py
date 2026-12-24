@@ -1,7 +1,14 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile, unittest
 from board import project, storage, lifecycle
+
+def setUpModule():
+    # The clock times below are written in one zone; the computer running them may be in another.
+    lifecycle.CLOCK = timezone(timedelta(hours=8))
+
+def tearDownModule():
+    lifecycle.CLOCK = None
 
 class Workflow(unittest.TestCase):
     def setUp(self):
@@ -14,6 +21,8 @@ class Workflow(unittest.TestCase):
         self.assertEqual(w.idle_roles(self.root,[]),['GPT'])
         for status in ['1/4 · Read sources · 约 21:00','queued: ready now','rejected: revise table']:
             self.assertEqual(w.idle_roles(self.root,[dict(task='T001',owner='GPT',status=status)]),[])
+        self.assertFalse(any(r['code']=='idle_executor' for r in lifecycle.check(self.root,now=self.now)))      # Nobody keeps a patrol.
+        lifecycle.log_patrol(self.root,'Claude','Looked around',now=self.now)
         issues=lifecycle.check(self.root,now=self.now)
         self.assertTrue(any(r['code']=='idle_executor' and r['owner']=='Claude' for r in issues))
     def test_configured_executor_roles_are_checked_separately_and_pause_is_respected(self):

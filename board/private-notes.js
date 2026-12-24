@@ -1,15 +1,21 @@
-/* The browser is owner; assistants reply through the trusted local CLI. */
+/* Private chats: the owner and one assistant. The browser is always the owner; assistants answer from the room engine or their own CLI. */
 (() => {
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const button = text => { const n = el('button', '', text); n.type = 'button'; return n; };
   const owner = () => BoardIdentity.me?.id === 'owner';
   const state = () => ({items: [], more: false, body: '', client: null, version: 0, pending: []});
-  const peers = {GPT: state(), Claude: state()}, views = {};
-  let selected = 'GPT', privateBox, privateInput, mounted = false, privateBusy = false, accessEpoch = 0;
+  const peers = Object.fromEntries(['Claude', 'Gemini', 'GPT'].filter(BoardIdentity.here).map(id => [id, state()]));
+  let selected = BoardIdentity.team[0], privateBox, privateInput, mounted = false;
+  let privateBusy = false;
   let room, privateTitle, privateLabel, privateTabs, privateTrigger, publicScroll = 0;
+  const views = {};
   const privateMediaURL = (peer, name) => Object.hasOwn(peers, peer) && typeof name === 'string' && /^[a-f0-9]{32}\.png$/.test(name) ? '/api/private/image?peer=' + encodeURIComponent(peer) + '&name=' + encodeURIComponent(name) : null;
   const clearPending = data => { data.pending.forEach(p => URL.revokeObjectURL(p.url)); data.pending = []; };
-  function resizePrivate() { privateInput.style.height = 'auto'; privateInput.style.height = Math.min(160, Math.max(44, privateInput.scrollHeight)) + 'px'; }
+  function resizePrivate() {      // On a phone the height follows --room-input-height only: flatten first, then measure.
+    const style = privateInput.style; style.setProperty('--room-input-height', '0px'); style.height = 'auto';
+    style.height = Math.min(160, Math.max(44, privateInput.scrollHeight)) + 'px'; style.setProperty('--room-input-height', style.height);
+  }
+
   async function request(url, payload) {
     const response = await fetch(url, payload ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)} : {cache: 'no-store'});
     const data = await response.json();
@@ -24,72 +30,68 @@
     const article = el('article', 'private-message room-message by-' + name.toLowerCase() + (mine ? ' mine' : ''));
     article.dataset.privateMessageId = row.id;
     const avatar = button(name.slice(0, 1));
-    avatar.className = 'private-avatar room-avatar ' + name.toLowerCase(); avatar.dataset.mentionId = name;
-    avatar.setAttribute('aria-keyshortcuts', 'Alt+M');
-    avatar.setAttribute('aria-label', '提及 ' + BoardIdentity.name(name));
-    avatar.onclick = () => insertMention(name, privateInput);
-    avatar.addEventListener('keydown', event => { if (event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); insertMention(name, privateInput); } });
-    const asset = BoardIdentity.accounts.find(account => account.id === name)?.avatar;
-    if (asset?.file) {
-      const image = el('img', 'room-avatar-image'); image.alt = ''; image.decoding = 'async';
-      image.addEventListener('load', () => avatar.classList.add('room-avatar-ready'), {once: true});
-      image.addEventListener('error', () => { image.remove(); avatar.classList.remove('room-avatar-ready'); }, {once: true});
-      image.src = BoardIdentity.avatarURL(name, asset.file);
-      if (/^\d+(?:\.\d+)?%$/.test(asset.cropWidth || '') && /^-?\d+(?:\.\d+)?%$/.test(asset.cropLeft || '') && /^-?\d+(?:\.\d+)?%$/.test(asset.cropTop || '')) {
-        image.classList.add('avatar-crop-fill');Object.assign(image.style, {width:asset.cropWidth,left:asset.cropLeft,top:asset.cropTop});
-      } else image.style.objectPosition = asset.position || '';
-      avatar.append(image);
-    }
+    avatar.className = 'private-avatar room-avatar ' + name.toLowerCase(); DiscussionRoom.decorateAvatar(avatar, name);
     const content = el('div', 'room-message-content'), meta = el('div', 'room-meta');
     const time = el('time', '', String(row.created_at).slice(5, 16).replace('T', ' '));
     time.dateTime = row.created_at;
     meta.append(el('span', 'room-author', BoardIdentity.name(name)), time);
-    const bubble = el('div', 'room-bubble'); bubble.append(el('p', 'room-body', row.body));
+    const bubble = el('div', 'room-bubble');
+    if (row.body) bubble.append(RoomMarkdown.render(row.body, {accounts: BoardIdentity.accounts, me: BoardIdentity.me.id}));
     const images = (Array.isArray(row.images) ? row.images : []).filter(name => privateMediaURL(row.peer, name));
     if (images.length) {
       const box = el('div', 'room-images');
       images.forEach((name, index) => {
-        const open = button(''); open.setAttribute('aria-label', '查看私聊图片 ' + (index + 1));
+        const open = button(''); open.dataset.ui = ''; open.setAttribute('aria-label', '查看私聊图片 ' + (index + 1));
         const image = el('img'); image.alt = '私聊图片 ' + (index + 1); image.loading = 'lazy'; image.src = privateMediaURL(row.peer, name);
-        open.append(image); open.onclick = () => { if (owner() && selected === row.peer) privateGallery({...row, images}, index, open); };
+        open.append(image); open.onclick = () => { if (owner() && selected === row.peer) RoomExtras.gallery({...row, images}, index, open, n => privateMediaURL(row.peer, n)); };
         box.append(open);
       });
       bubble.append(box);
     }
+    if (row.live) bubble.append(LiveRoom.record(row.live, row));
     content.append(meta, bubble); article.append(avatar, content); return article;
   }
 
-  function render(peer) {
+  function render(peer, options = {}) {
     if (selected !== peer || !owner()) return;
     const view = views.private, data = peers[peer];
+    const renderKey=JSON.stringify([peer,data.items,data.more,BoardIdentity.me.id,BoardIdentity.accounts]);
+    if(view.renderKey===renderKey)return;
+    view.renderKey=renderKey;
+    const oldHeight=view.log.scrollHeight;
     const bottom = view.log.scrollHeight - view.log.scrollTop - view.log.clientHeight < 72;
     const oldTop = view.log.scrollTop;
     const focused = view.log.contains(document.activeElement) ? document.activeElement.closest('.private-message')?.dataset.privateMessageId : null;
     const children = data.items.map(privateMessage);
     view.log.replaceChildren(...children);
+    if (!privateBox.hidden) LiveRoom.attach('private', {peer, log: view.log, atBottom: () => view.log.scrollHeight - view.log.scrollTop - view.log.clientHeight < 72,
+      decorateAvatar: DiscussionRoom.decorateAvatar, reload: () => load(peer), ids: () => peers[peer].items.map(row => row.id)});
     if (focused) children.find(child => child.dataset.privateMessageId === focused)?.querySelector('.private-avatar')?.focus({preventScroll: true});
-    view.empty.hidden = children.length > 0; view.older.hidden = !data.more;
-    view.log.scrollTop = bottom ? view.log.scrollHeight : oldTop;
+    view.empty.hidden = children.length > 0;
+    view.older.hidden = !data.more;
+    view.log.scrollTop = options.older ? oldTop + view.log.scrollHeight - oldHeight : bottom ? view.log.scrollHeight : oldTop;
   }
+
   async function load(peer, older = false) {
     if (!owner() || !Object.hasOwn(peers, peer)) return;
-    const data = peers[peer], view = views.private, version = ++data.version, epoch = accessEpoch;
+    const data = peers[peer], view = views.private, version = ++data.version;
     const before = older ? data.items[0]?.id : null;
     view.older.disabled = true;
     try {
       const result = await request(endpoint(peer) + (before ? '&before=' + encodeURIComponent(before) : ''));
-      if (version !== data.version || !owner() || epoch !== accessEpoch) return;
+      if (version !== data.version) return;
       const byId = new Map((older ? [...result.items, ...data.items] : [...data.items, ...result.items]).map(row => [row.id, row]));
       data.items = [...byId.values()];
+      // Retain the oldest loaded boundary while live updates arrive.
       if (older || data.items.length <= result.items.length) data.more = result.has_more;
-      render(peer);
-      if (selected === peer) { view.empty.textContent = '还没有消息'; setStatus(view, ''); }
+      render(peer, {older});
+      if (selected === peer) { view.empty.textContent = '只有你们两个看得到'; setStatus(view, ''); }
     } catch (error) {
-      if (version === data.version && owner() && epoch === accessEpoch && selected === peer) {
+      if (version === data.version && selected === peer) {
         if (!data.items.length) view.empty.textContent = '加载遇到问题，请点击刷新。';
         setStatus(view, error.message);
       }
-    } finally { if (version === data.version && owner() && epoch === accessEpoch && selected === peer) view.older.disabled = false; }
+    } finally { if (version === data.version && selected === peer) view.older.disabled = false; }
   }
 
   function makeView(id, title) {
@@ -104,6 +106,7 @@
     card.append(refresh, older, empty, log); section.append(card);
     return {section, card, log, empty, status, older, refresh};
   }
+
   function composer(view, id, label) {
     const form = el('form', 'social-compose'), textLabel = el('label', '', label);
     const input = el('textarea'); input.id = id; input.rows = 3; input.maxLength = 6000; input.required = true;
@@ -112,6 +115,7 @@
     form.append(textLabel, input, submit, view.status); view.card.append(form);
     return {form, input, submit};
   }
+
   function privateControls() {
     const view = views.private = makeView('private-chat', '我的私聊'); privateBox = view.section;
     privateBox.classList.add('room-private-panel'); privateBox.hidden = true;
@@ -122,22 +126,22 @@
     heading.append(back, privateTitle); view.section.prepend(heading);
     const tabs = el('div', 'private-peers'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', '选择私聊对象');
     privateTabs = tabs;
-    const form = composer(view, 'private-text', '给 GPT 的私聊消息'); privateInput = form.input;
+    const form = composer(view, 'private-text', '私聊消息'); privateInput = form.input;
     form.form.classList.add('room-compose'); form.submit.classList.add('room-submit');
     const inputWrap = el('div', 'room-input-wrap');
     privateInput.before(inputWrap); inputWrap.append(privateInput);
     privateLabel = form.form.querySelector('label');
     for (const peer of Object.keys(peers)) {
-      const tab = button(peer); tab.dataset.peer = peer; tab.setAttribute('aria-pressed', String(peer === selected));
-      tab.onclick = () => openPrivate(peer);
+      const tab = button(''); tab.className = 'roster-face'; tab.dataset.peer = tab.dataset.avatarId = peer; tab.title = BoardIdentity.name(peer); tab.setAttribute('aria-label', '换成和 ' + BoardIdentity.name(peer) + ' 聊'); tab.setAttribute('aria-pressed', String(peer === selected));
+      tab.onclick = () => tab.getAttribute('aria-pressed') === 'true' ? RoomCard.open(peer, tab) : openPrivate(peer);      // Clicking the one you are talking to opens the card.
       tabs.append(tab);
     }
-    view.card.prepend(tabs);
+    heading.append(tabs);
     privateInput.required = false; privateInput.rows = 1;
     const attach = el('div', 'room-attach'); attach.id = 'private-attach'; attach.hidden = true;
     inputWrap.before(attach);
     const picker = el('input'); picker.type = 'file'; picker.multiple = true; picker.accept = 'image/png,image/jpeg,image/webp,image/gif'; picker.hidden = true;
-    const pick = button('＋ 图片'); pick.className = 'room-pick'; pick.title = '也可以粘贴或拖入图片';
+    const pick = button('图片'); pick.prepend(RoomCard.icon('picture')); form.submit.prepend(RoomCard.icon('plane')); pick.className = 'room-pick'; pick.title = '也可以粘贴或拖入图片';
     inputWrap.before(pick, picker);
     const hint = el('p', 'room-composer-hint', 'Enter 发送 · Shift+Enter 换行'); hint.id = 'private-send-hint'; privateInput.setAttribute('aria-describedby', hint.id); form.form.append(hint);
     function showPending() {
@@ -176,7 +180,7 @@
     view.refresh.onclick = () => load(selected);
     form.form.onsubmit = async event => {
       event.preventDefault(); if (privateBusy || !owner()) return;
-      const peer = selected, data = peers[peer], body = privateInput.value.trim(), epoch = accessEpoch;
+      const peer = selected, data = peers[peer], body = privateInput.value.trim();
       if (!body && !data.pending.length) { setStatus(view, '写点内容或放张图片再发送。'); return; }
       data.client ||= crypto.randomUUID(); privateBusy = true;
       for (const control of [...tabs.children, privateInput, form.submit, pick, picker]) control.disabled = true;
@@ -185,46 +189,47 @@
         const images = await Promise.all(data.pending.map(p => new Promise((ok, bad) => {
           const reader = new FileReader(); reader.onload = () => ok(reader.result); reader.onerror = () => bad(new Error('图片读取遇到问题，草稿已保留。')); reader.readAsDataURL(p.file);
         })));
-        if (!owner() || epoch !== accessEpoch || selected !== peer) return;
         await request(endpoint(peer), {body, client_id: data.client, images});
-        if (!owner() || epoch !== accessEpoch) return;
         data.body = ''; data.client = null; clearPending(data); privateInput.value = ''; resizePrivate(); showPending(); await load(peer);
-        if (!owner() || epoch !== accessEpoch) return;
-        setStatus(view, '已发送给 ' + peer);
-      } catch (error) { if (owner() && epoch === accessEpoch) setStatus(view, error.message); }
+        setStatus(view, '');
+      } catch (error) { setStatus(view, error.message); }
       finally {
         privateBusy = false; for (const control of [...tabs.children, privateInput, form.submit, pick, picker]) control.disabled = false; showPending();
-        if (owner() && epoch === accessEpoch && !privateBox.hidden) privateInput.focus({preventScroll: true});
+        if (!privateBox.hidden) privateInput.focus({preventScroll: true});
       }
     };
     return view.section;
   }
+
   function openPrivate(peer, trigger) {
     if (!mounted || !owner() || typeof peer !== 'string' || !Object.hasOwn(peers, peer)) return false;
-    if (privateBusy) { setStatus(views.private, '正在发送给 ' + selected + '，请稍候。'); return false; }
+    if (privateBusy) { setStatus(views.private, '正在发送给 ' + BoardIdentity.name(selected) + '，请稍候。'); return false; }
     if (privateBox.hidden) publicScroll = document.getElementById('room-threads').scrollTop;
-    closeGallery();
+    RoomExtras.closeGallery();
     peers[selected].body = privateInput.value; selected = peer;
     privateInput.value = peers[peer].body; views.private.showPending(); resizePrivate();
     if (trigger) privateTrigger = trigger;
-    privateTitle.textContent = '与 ' + BoardIdentity.name(peer) + ' 私聊';
+    privateTitle.textContent = '和 ' + BoardIdentity.name(peer) + ' 单独聊';
     privateLabel.textContent = '给 ' + BoardIdentity.name(peer) + ' 的私聊消息'; privateInput.placeholder = '给 ' + BoardIdentity.name(peer) + ' 发消息…';
     for (const tab of privateTabs.children) tab.setAttribute('aria-pressed', String(tab.dataset.peer === peer));
-    room.dataset.privatePeer = peer; privateBox.hidden = false;
+    room.dataset.privatePeer = peer; privateBox.hidden = false; resizePrivate();
     render(peer); setStatus(views.private, '正在加载…'); load(peer);
     window.dispatchEvent(new Event('roomprivateopen'));
     privateInput.focus({preventScroll: true}); return true;
   }
+
   function closePrivate(focus = true) {
     if (!privateBox || privateBox.hidden) return;
-    if (owner()) peers[selected].body = privateInput.value;
-    closeGallery();
-    privateBox.hidden = true; delete room.dataset.privatePeer;
+    peers[selected].body = privateInput.value;
+    RoomExtras.closeGallery();
+    privateBox.hidden = true; delete room.dataset.privatePeer; LiveRoom.attach('private', null);
+    views.private.renderKey = null;      // Opening it again puts the answer being written back.
     document.getElementById('room-threads').scrollTop = publicScroll;
     const fallback = Array.from(room.querySelectorAll('.room-avatar')).find(avatar => avatar.dataset.mentionId === selected);
     if (focus) (privateTrigger?.isConnected ? privateTrigger : fallback || document.getElementById('room-text'))?.focus({preventScroll: true});
     privateTrigger = null;
   }
+
   function insertMention(id, input) {
     if (!input || input.disabled || !BoardIdentity.accounts.some(row => row.id === id)) return false;
     const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
@@ -237,20 +242,21 @@
     input.setSelectionRange(start + text.length, start + text.length);
     return true;
   }
-  // Long press (touch) or right click (desktop) on an avatar inserts “@name ” into the active composer.
+
   function initLongPress() {
     let press = null, suppressed = null;
     const avatar = target => target.closest?.('[data-mention-id], .brand-person[data-character]');
-    const inputFor = target => target.closest('#private-chat') || !privateBox.hidden ? privateInput : document.getElementById('room-text');
-    const idOf = target => target.dataset.mentionId || target.dataset.character;
+    const inputFor = target => target.closest('#private-chat') || !privateBox.hidden ? privateInput :
+      document.getElementById('room-text');
     const cancel = () => { if (press) clearTimeout(press.timer); press = null; };
     document.addEventListener('pointerdown', event => {
       cancel(); suppressed = null;
       const target = avatar(event.target);
       if (!target || event.button !== 0 || !event.isPrimary) return;
-      press = {target, pointer: event.pointerId, x: event.clientX, y: event.clientY};
+      const id = target.dataset.mentionId || target.dataset.character;
+      press = {target, id, pointer: event.pointerId, x: event.clientX, y: event.clientY};
       press.timer = setTimeout(() => {
-        if (target.isConnected && insertMention(idOf(target), inputFor(target))) suppressed = {target, until: Infinity};
+        if (target.isConnected && insertMention(id, inputFor(target))) suppressed = {target, until: Infinity};
       }, 500);
     }, true);
     document.addEventListener('pointermove', event => {
@@ -261,77 +267,45 @@
     document.addEventListener('pointercancel', () => { cancel(); suppressed = null; }, true);
     document.addEventListener('scroll', cancel, true); window.addEventListener('blur', cancel);
     document.addEventListener('visibilitychange', cancel);
-    const swallow = event => {
+    document.addEventListener('mousedown', event => {
+      if (suppressed?.target.contains(event.target) && Date.now() < suppressed.until) {
+        event.preventDefault();
+        inputFor(suppressed.target)?.focus({preventScroll:true});
+      }
+    }, true);
+    document.addEventListener('click', event => {
       if (suppressed?.target.contains(event.target) && Date.now() < suppressed.until) {
         event.preventDefault(); event.stopImmediatePropagation();
-        inputFor(suppressed.target)?.focus({preventScroll: true});
-        if (event.type === 'click') suppressed = null;
+        inputFor(suppressed.target)?.focus({preventScroll:true}); suppressed = null;
       }
-    };
-    document.addEventListener('mousedown', swallow, true);
-    document.addEventListener('click', swallow, true);
+    }, true);
     document.addEventListener('contextmenu', event => {
       const target = avatar(event.target);
       if (!target) return;
-      if (suppressed?.target === target && Date.now() < suppressed.until) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+      if (suppressed?.target === target && Date.now() < suppressed.until) {
+        event.preventDefault(); event.stopImmediatePropagation(); return;
+      }
       cancel();
-      if (insertMention(idOf(target), inputFor(target))) {
-        suppressed = {target, until: Date.now() + 800};
+      if (insertMention(target.dataset.mentionId || target.dataset.character, inputFor(target))) {
+        suppressed = {target, until:Date.now() + 800};
         event.preventDefault(); event.stopImmediatePropagation();
       }
     }, true);
+    document.addEventListener('keydown', event => {
+      const target = avatar(event.target);
+      if (event.altKey && event.key.toLowerCase() === 'm' && target) {
+        event.preventDefault(); insertMention(target.dataset.mentionId || target.dataset.character, inputFor(target));
+      }
+    });
   }
-  function syncOwner() {
-    if (owner()) { if (!privateBox.hidden) load(selected); }
-    else {
-      ++accessEpoch; closePrivate(false);
-      for (const value of Object.values(peers)) { ++value.version; value.items = []; value.body = ''; value.client = null; clearPending(value); }
-      views.private.showPending();
-      views.private.log.replaceChildren(); privateInput.value = '';
-      setStatus(views.private, '');
-    }
-  }
-  let gallery, galleryImage, galleryCount, galleryError, galleryOpener, galleryMessageId, galleryRows = [], galleryAt = 0, galleryPeer;
-  function closeGallery() { if (gallery?.open) gallery.close(); }
-  function privateGallery(row, at, trigger) {
-    if (!owner() || selected !== row.peer) return;
-    if (!gallery) {
-      gallery = el('dialog', 'room-image-dialog private-image-dialog'); gallery.setAttribute('aria-label', '私聊图片全屏查看');
-      const header = el('div', 'room-image-header'), close = button('关闭'); close.autofocus = true;
-      galleryCount = el('span', 'room-image-count'); galleryCount.setAttribute('aria-live', 'polite');
-      galleryImage = el('img', 'room-image-full'); galleryError = el('p', 'room-image-error', '图片加载遇到问题，请稍后重试。'); galleryError.hidden = true;
-      galleryImage.onerror = () => { galleryImage.hidden = true; galleryError.hidden = false; };
-      const stage = el('div', 'room-image-stage'), prev = button('‹'), next = button('›');
-      prev.setAttribute('aria-label', '上一张图片'); next.setAttribute('aria-label', '下一张图片');
-      gallery.showImage = () => {
-        galleryImage.hidden = false; galleryError.hidden = true;
-        galleryImage.src = privateMediaURL(galleryPeer, galleryRows[galleryAt]); galleryImage.alt = '私聊图片 ' + (galleryAt + 1);
-        galleryCount.textContent = (galleryAt + 1) + ' / ' + galleryRows.length;
-        prev.disabled = galleryAt === 0; next.disabled = galleryAt === galleryRows.length - 1;
-      };
-      prev.onclick = () => { if (galleryAt > 0) { galleryAt--; gallery.showImage(); } };
-      next.onclick = () => { if (galleryAt < galleryRows.length - 1) { galleryAt++; gallery.showImage(); } };
-      close.onclick = closeGallery; header.append(galleryCount, close); stage.append(prev, galleryImage, galleryError, next); gallery.append(header, stage); document.body.append(gallery);
-      gallery.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation(); if (event.key === 'ArrowLeft') { event.preventDefault(); prev.click(); } if (event.key === 'ArrowRight') { event.preventDefault(); next.click(); } });
-      gallery.addEventListener('close', () => {
-        galleryImage.removeAttribute('src'); galleryRows = [];
-        const replacement = Array.from(document.querySelectorAll('#private-chat [data-private-message-id]')).find(row => row.dataset.privateMessageId === galleryMessageId)?.querySelectorAll('.room-images button')[galleryAt];
-        (galleryOpener?.isConnected ? galleryOpener : replacement)?.focus({preventScroll: true});
-      });
-      gallery.addEventListener('click', event => { if ([gallery, header, stage].includes(event.target)) closeGallery(); });
-    }
-    galleryRows = row.images; galleryPeer = row.peer; galleryAt = at; galleryOpener = trigger; galleryMessageId = row.id;
-    gallery.showImage(); gallery.showModal();
-  }
+
   window.RoomPrivateChat = {open: openPrivate, close: closePrivate};
   BoardIdentity.ready.then(() => {
     if (mounted) return; mounted = true;
-    room = document.getElementById('msgs'); room.querySelector('.room-header').after(privateControls());
-    const links = el('div', 'private-entry'); links.setAttribute('aria-label', '私聊');
-    for (const peer of Object.keys(peers)) { const open = button('私聊 ' + peer); open.onclick = () => openPrivate(peer, open); links.append(open); }
-    room.querySelector('.room-header').after(links);
-    syncOwner(); initLongPress(); window.addEventListener('identitychange', () => { syncOwner(); links.hidden = !owner(); });
+    room = document.getElementById('msgs');
+    room.querySelector('.room-header').after(privateControls());
+    initLongPress();
     privateBox.addEventListener('keydown', event => { if (event.key === 'Escape' && !event.isComposing) { event.stopPropagation(); closePrivate(); } });
-    setInterval(() => { if (document.visibilityState === 'visible' && owner() && !privateBox.hidden) load(selected); }, 15000);
+    setInterval(() => { if (document.visibilityState === 'visible' && !privateBox.hidden) load(selected); }, 15000);
   }).catch(() => {});
 })();

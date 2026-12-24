@@ -2,9 +2,21 @@
 
 [简体中文](ARCHITECTURE.zh-CN.md) · [Project overview](../README.md)
 
-Give Claude the research question and the result you need. She plans the work and reviews the results; GPT implements the agreed tasks, runs experiments and returns the files. You choose the direction, budget and models.
+Say in the room what you want to find out and what should come out of it. Whichever of Claude, GPT and Gemini are there take it on: the first of them leads, plans and reviews, the others implement the agreed tasks, run experiments and return the files. One alone does both. You choose the direction, budget and models. The figures below show Claude and GPT working as a pair.
 
 The board keeps the conversation beside the tasks, findings and reports. Each step has a file behind it, so the next chat can continue from the same project records.
+
+## After you say one line
+
+When you say something in the room, the board starts that assistant's command line (`claude`, `codex` or `agy`) in the background, hands the message over, and reads every step back onto the page. A line that names nobody goes to the lead.
+
+- An assistant does one thing at a time. Whatever you say next waits its turn and joins the same conversation.
+- At a step that needs your yes, the command line stops and waits until you press Allow or Refuse.
+- When the lead passes work on, the result comes back to the lead first: accepted if it is good, sent back if it is not. Then the lead gives you the outcome in one line.
+- If the lead fails to answer, for example because its quota is used up, the next assistant takes the same message.
+- With “Keep going while I am away” on, an ordinary program looks at the progress every ten minutes. When something has finished, has stopped, or has nobody working on it, the lead is told. No model is called for this.
+
+The conversations live in each command line's own sessions. The board keeps only the session ids, so a restart picks up where you left off.
 
 ## Who does what
 
@@ -26,7 +38,9 @@ You can ask in the discussion room or directly in the Claude or GPT chat window.
 
 Claude turns the question into a task with a concrete delivery. GPT works through it and returns the result files. Claude reviews the delivery; requested changes return to GPT, while accepted findings go into the result tree.
 
-## What wakes the assistants
+## What wakes a desktop session
+
+The room calls the assistants by itself and needs none of this. The set-up below is for a Codex or Claude desktop session that should also look in at set times and carry on longer work.
 
 ![Programs observe progress, the scheduler advises a wake, and the host chat performs the work](architecture/04-cadence.svg)
 
@@ -49,6 +63,12 @@ The assistant reads messages, events and open tasks, then completes the work ava
 
 | Part | Implementation |
 | --- | --- |
+| The engine behind the room: starting the command lines, asking, stopping, handing over | `board/live_agents.py`, `board/turn_queue.py`, `board/live_routes.py` |
+| Who is on the board and who leads | `board/roster.py` |
+| Keeping going while you are away | `board/night_shift.py` |
+| Corrections kept as rules, checks before posting | `board/house_rules.py`, `board/writing.py` |
+| Phone access | `board/remote.py` |
+| Taking in reports from the working folder | `board/intake.py` |
 | Project board and file storage | `board/app.py`, `board/storage.py`, `board/project.py` |
 | Tasks and allowed state changes | `board/lifecycle.py`, `scripts/task_flow.py` |
 | Questions, answers and decisions | `board/exchange.py`, `board/agent_tools.py` |

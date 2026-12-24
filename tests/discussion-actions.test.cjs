@@ -34,7 +34,7 @@ function harness({guest=false}={}){
  document={listeners:{},activeElement:null,visibilityState:'visible',documentElement:{clientWidth:800,clientHeight:600},createElement:tag=>new Element(tag),createTextNode:text=>({textContent:text}),addEventListener(type,fn){(this.listeners[type]||=[]).push(fn);},emit(type,p={}){const e={target:this,preventDefault(){this.defaultPrevented=true;},stopPropagation(){},...p};for(const f of this.listeners[type]||[])f(e);return e;},querySelector:s=>document.body.querySelector(s),querySelectorAll:s=>document.body.querySelectorAll(s)};
  document.body=new Element('body');document.activeElement=document.body;
  const accounts=[{id:'owner',display_name:'Tester',avatar:{file:'avatar-user.svg'}},{id:'Claude',display_name:'Claude',avatar:{file:'avatar-claude.svg'}}];
- const identity={me:{id:guest?'guest':'owner',conversations:true},accounts,channel:'main',name:id=>accounts.find(a=>a.id===id)?.display_name||id,avatarURL:(id,file)=>'/art/'+file};
+ const identity={me:{id:guest?'guest':'owner',conversations:true},accounts,channel:'main',name:id=>accounts.find(a=>a.id===id)?.display_name||id,avatarURL:(id,file)=>'/'+file};
  const context={window:{},document,BoardIdentity:identity,RoomMarkdown:{render:text=>{const n=new Element('div');n.className='room-markdown';n.textContent=text;return n;}},innerWidth:800,
   fetch:async(url,options)=>{calls.push({url,payload:JSON.parse(options?.body||'{}')});return {ok:true,json:async()=>url==='/api/discussion/delete'?{message_id:'m1',deleted:true,deleted_by:'owner',deleted_at:'2030-01-01T00:00:00Z'}:{reactions:[]}};},
   setTimeout:(fn,delay)=>{const id=++serial;timers.set(id,{fn,at:now+delay});return id;},clearTimeout:id=>timers.delete(id),localStorage:{getItem:()=>null,setItem(){}},console};
@@ -44,7 +44,7 @@ function harness({guest=false}={}){
  h.article=()=>{const n=new Element('article');n.dataset.discussionId='m1';document.body.append(n);return n;};
  h.loadDiscussion=()=>{
   for(const id of ['room-threads','room-status','room-latest','room-reply-context','room-reply-label','room-submit','room-text']){const n=new Element('div');n.id=id;document.body.append(n);}
-  let source=fs.readFileSync(path.join(assets,'discussion.js'),'utf8');source=source.replace('return {init,update,cleanText,jumpTo,sizing};','return {init,update,cleanText,jumpTo,_message:message,_set:(rows)=>{items=rows;draft={};}};');
+  let source=fs.readFileSync(path.join(assets,'discussion.js'),'utf8');const api='return {init,update,cleanText,jumpTo,sendSticker,sizing,resizeInput,decorateAvatar,call};';assert.ok(source.includes(api));source=source.replace(api,'return {init,update,cleanText,jumpTo,_message:message,_set:(rows)=>{items=rows;draft={};}};');
   vm.runInNewContext(source,context);return context.window.DiscussionRoom;
  };
  return h;
@@ -72,9 +72,9 @@ test('a deleted message renders only a marker and replies redact its quote',()=>
 test('server can_delete exclusively controls deletion entry and guests stay read-only',()=>{
  for(const guest of [false,true]){const h=harness({guest}),a=h.article();const menu=h.api.messageActions({id:'m1',can_delete:true},a,{reply(){}});if(guest){assert.equal(menu,null);continue;}a.append(menu);menu.click();assert.ok(h.document.querySelector('.room-menu-delete'));h.api.closeMenus();const denied=h.api.messageActions({id:'m2',can_delete:false},a,{reply(){}});assert.equal(denied,null);}
 });
-test('administrator and author actions have distinct labels before a tombstone exists',()=>{
+test('deleting somebody else’s message and withdrawing your own have distinct labels',()=>{
  const h=harness();assert.equal(h.api.deleteAction({author:'Claude',delete_action:'withdraw'}),'delete');assert.equal(h.api.deleteAction({author:'owner',delete_action:'withdraw'}),'withdraw');
- const a=h.article(),menu=h.api.messageActions({id:'m1',author:'Claude',can_delete:true,delete_action:'withdraw'},a,{reply(){}});a.append(menu);menu.click();assert.equal(h.document.querySelector('.room-menu-delete').textContent,'管理员删除');
+ const a=h.article(),menu=h.api.messageActions({id:'m1',author:'Claude',can_delete:true,delete_action:'withdraw'},a,{reply(){}});a.append(menu);menu.click();assert.equal(h.document.querySelector('.room-menu-delete').textContent,'删除');
 });
 test('a projected deleted reference remains explicit when its parent is outside the loaded page',()=>{
  const h=harness(),room=h.loadDiscussion(),row=room._message({id:'m2',author:'Claude',body:'Follow up',parent_deleted:true,reference_text:'原消息已撤回'},new Map());assert.match(row.querySelector('.room-quote').textContent,/原消息已撤回/);assert.equal(row.querySelector('.room-quote').disabled,true);

@@ -1,7 +1,8 @@
-
+/* The discussion room: messages, the message box and its attachments. Formatting is display-only. */
 window.DiscussionRoom = (() => {
   let key = '';
   let items = [], limit = 18, sending = false, lastRevision = '', draft, expanded = new Set(), pending = [], inputHeightPreference=null;
+  let messageEpoch = 0;   // An answer to a request made before the list changed is thrown away.
   const $ = selector => document.querySelector(selector);
   const sizing = {
     clampScale(value) { const n=value==null?NaN:Number(value);return Number.isFinite(n)?Math.round(Math.max(.8,Math.min(1.6,n))*10)/10:1; },
@@ -34,7 +35,7 @@ window.DiscussionRoom = (() => {
       const logs=[...box.querySelectorAll('.room-threads,.private-log')];
       const anchors=logs.map(log=>({log,bottom:log.scrollHeight-log.scrollTop-log.clientHeight<36,top:log.scrollTop}));
       scale=sizing.clampScale(value);root.style.setProperty('--room-scale',scale);write('roomScale',scale);
-      if(announce){hint.textContent=(window.BoardI18n?.language==='en'?'Discussion ':'讨论室 ')+Math.round(scale*100)+'%';hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.classList.remove('show'),1000);}
+      if(announce){hint.textContent=(window.BoardI18n?.language==='en'?'Room ':'讨论室 ')+Math.round(scale*100)+'%';hint.classList.add('show');clearTimeout(hintTimer);hintTimer=setTimeout(()=>hint.classList.remove('show'),1000);}
       requestAnimationFrame(()=>{resizeInput();for(const a of anchors)a.log.scrollTop=a.bottom?a.log.scrollHeight:a.top;});
     };
     changeScale(scale,false);
@@ -134,6 +135,7 @@ window.DiscussionRoom = (() => {
     window.visualViewport?.addEventListener('resize',fitDrawer);window.visualViewport?.addEventListener('scroll',fitDrawer);
     window.addEventListener('resize',fitDrawer);mobile.addEventListener('change',fitDrawer);phone.addEventListener('change',()=>{resizeInput();fitDrawer();});fitDrawer();
   }
+  const ui = element => { element.dataset.ui = ''; return element; };      // Interface words inside a message: these are translated.
   const node = (tag, cls, text) => {
     const value = document.createElement(tag);
     if (cls) value.className = cls;
@@ -141,11 +143,8 @@ window.DiscussionRoom = (() => {
     return value;
   };
   const avatars = {};
-  const channelPending=new Map(); let pendingChannel="main";
   let reader, reactionEmoji = ['👍','❤️','😂','🎉','👀','💡'];
   const markdownOptions = () => ({accounts:BoardIdentity.accounts, me:BoardIdentity.me.id});
-  const avatarURL = (name, file) => BoardIdentity.avatarURL(name, file);
-  let avatarDialog, avatarFullImage, avatarDialogTitle, avatarImageError, avatarClose, avatarTrigger, avatarFocus;
   function fitAvatar(image, asset) {
     if (/^\d+(?:\.\d+)?%$/.test(asset.cropWidth || '') && /^-?\d+(?:\.\d+)?%$/.test(asset.cropLeft || '') && /^-?\d+(?:\.\d+)?%$/.test(asset.cropTop || '')) {
       image.classList.add('avatar-crop-fill');Object.assign(image.style,{width:asset.cropWidth,left:asset.cropLeft,top:asset.cropTop});
@@ -155,94 +154,22 @@ window.DiscussionRoom = (() => {
     }
   }
   function syncAvatars() {
-    for (const account of BoardIdentity.accounts) {
-      if (account.avatar) avatars[account.id] = {...account.avatar, label:account.display_name};
-    }
-    const members = document.querySelector('.room-members');
-    const identityKey = JSON.stringify([BoardIdentity.me.id,BoardIdentity.accounts]);
-    if (members && members.dataset.identityKey !== identityKey) {
-      members.dataset.identityKey = identityKey;
-      const expanded = members.querySelector('details')?.open || false;
-      members.replaceChildren();
-      const menu = node('details','identity-controls'); menu.open = expanded;
-      const current = node('summary','identity-current');
-      current.setAttribute('aria-label','成员资料');
-      const ownAvatar = node('span','room-avatar');
-      decorateAvatar(ownAvatar,BoardIdentity.me.id);
-      current.append(ownAvatar,node('span',null,BoardIdentity.name(BoardIdentity.me.id)));
-      const options = node('div','identity-options');
-      for (const account of BoardIdentity.accounts) {
-        const button = node('button','identity-option'); button.type='button';
-        const avatar = node('span','room-avatar'); decorateAvatar(avatar,account.id);
-        button.append(avatar,node('span',null,account.display_name || account.id));
-        button.setAttribute('aria-label','查看'+(account.display_name || account.id)+'的头像');
-        button.onclick=()=>{menu.open=false;showAvatar(account.id,current);};
-        options.append(button);
-      }
-      menu.append(current,options);members.append(menu);
-      for (const avatar of members.querySelectorAll('.room-avatar')) {
-        avatar.removeAttribute('tabindex');avatar.removeAttribute('role');avatar.removeAttribute('aria-haspopup');
-        avatar.setAttribute('aria-hidden','true');avatar.onclick=null;
-      }
-    }
-    const heading=document.querySelector('.room-heading span');
-    if(heading) heading.textContent='发言者：'+BoardIdentity.name(BoardIdentity.me.id);
-    const count=document.querySelector('.room-header-label');
-    if(count) count.textContent=BoardIdentity.accounts.length+' 位成员';
-  }
-  function showAvatar(name, trigger) {
-    const asset = avatars[name];
-    if (!asset) return;
-    if (!avatarDialog) {
-      avatarDialog = node('dialog','room-avatar-dialog');
-      avatarDialog.setAttribute('aria-labelledby','room-avatar-dialog-title');
-      const header = node('div','room-avatar-dialog-header');
-      avatarDialogTitle = node('h2'); avatarDialogTitle.id = 'room-avatar-dialog-title';
-      avatarClose = node('button','room-avatar-close','关闭'); avatarClose.type = 'button'; avatarClose.autofocus = true;
-      avatarClose.setAttribute('aria-label','关闭头像大图');
-      avatarClose.onclick = () => avatarDialog.close();
-      avatarFullImage = node('img','room-avatar-full');
-      avatarImageError = node('p','room-avatar-error','头像图片加载遇到问题，请稍后重试。');
-      avatarImageError.setAttribute('role','status'); avatarImageError.hidden = true;
-      avatarFullImage.onerror = () => { avatarFullImage.hidden = true; avatarImageError.hidden = false; };
-      header.append(avatarDialogTitle,avatarClose); avatarDialog.append(header,avatarFullImage,avatarImageError);
-      avatarDialog.addEventListener('click',event => {
-        if (event.target === avatarDialog || event.target === header) avatarDialog.close();
-      });
-      avatarDialog.addEventListener('keydown',event => { if (event.key === 'Escape') event.stopPropagation(); });
-      avatarDialog.addEventListener('close',() => {
-        let target = avatarTrigger;
-        if (!target?.isConnected && avatarFocus?.messageId) {
-          target = Array.from($('#room-threads').children).find(item => item.dataset.discussionId === avatarFocus.messageId)?.querySelector('.room-avatar');
-        }
-        if (!target?.isConnected && avatarFocus) target = document.querySelector('.room-members .room-avatar.'+avatarFocus.name.toLowerCase());
-        target?.focus({preventScroll:true});
-        avatarTrigger = null; avatarFocus = null;
-      });
-      document.body.append(avatarDialog);
-    }
-    avatarTrigger = trigger;
-    avatarFocus = {name, messageId:trigger.closest('.room-message')?.dataset.discussionId};
-    avatarDialogTitle.textContent = BoardIdentity.name(name)+'的头像';
-    avatarFullImage.alt = BoardIdentity.name(name)+' · '+asset.label;
-    avatarFullImage.hidden = false; avatarImageError.hidden = true;
-    avatarFullImage.src = avatarURL(name,asset.full || asset.file);
-    if (!avatarDialog.open) avatarDialog.showModal();
-    avatarClose.focus({preventScroll:true});
+    for (const account of BoardIdentity.accounts) if (account.avatar) avatars[account.id] = {...account.avatar, label:account.display_name};
   }
   function decorateAvatar(avatar, name) {
-    avatar.dataset.mentionId = name;  // long press or right click inserts “@name ” (private-notes.js)
+    avatar.dataset.mentionId = name;      // Long press or right click inserts “@name ” (private-notes.js).
+    avatar.setAttribute('aria-keyshortcuts', 'Alt+M');
     const asset = avatars[name];
     if (!asset || avatar.querySelector('.room-avatar-image')) return;
-    avatar.title = BoardIdentity.name(name)+' · '+asset.label;
-    avatar.setAttribute('aria-label','查看'+BoardIdentity.name(name)+'的头像大图');
-    avatar.setAttribute('aria-haspopup','dialog');
-    avatar.onclick = () => showAvatar(name, avatar);
+    avatar.title = BoardIdentity.name(name);
+    avatar.setAttribute('aria-label',BoardIdentity.name(name)+'的卡片'); avatar.setAttribute('aria-haspopup','dialog');
+    avatar.onclick = () => RoomCard.open(name, avatar);
     const image = node('img','room-avatar-image');
     image.alt = ''; image.decoding = 'async';
     image.addEventListener('load',() => avatar.classList.add('room-avatar-ready'),{once:true});
     image.addEventListener('error',() => { image.remove(); avatar.classList.remove('room-avatar-ready'); },{once:true});
-    image.src = avatarURL(name,asset.file);
+    image.src = BoardIdentity.avatarURL(name,asset.file);
+    if (image.complete && image.naturalWidth) avatar.classList.add('room-avatar-ready');
     fitAvatar(image,asset);
     avatar.append(image);
   }
@@ -272,23 +199,36 @@ window.DiscussionRoom = (() => {
     }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
   const excerpt = body => cleanText(body).replace(/\s+/g, ' ').slice(0, 76);
+  function replyPreview(parent) {
+    const preview=node('span','room-reply-preview');
+    if(parent?.deleted){preview.textContent='原消息已撤回';return preview;}
+    if(parent?.sticker){
+      const url=RoomExtras.stickerURL(parent.sticker);
+      if(url){const image=node('img','room-quote-sticker');image.src=url;image.alt='';image.loading='lazy';preview.append(image);}
+      preview.append(node('span',null,parent.sticker.label||'表情'));return preview;
+    }
+    const said=parent?excerpt(parent.body):'';preview.classList.toggle('is-said',!!said);      // Somebody's own words, never translated.
+    preview.textContent=said||(!parent?'查看原消息':parent.images?.length?'图片':parent.files?.length?'附件':'原消息');
+    return preview;
+  }
   function restoreDraft() {
-  const owner=BoardIdentity.me.identities?.includes('owner')?'owner':BoardIdentity.me.id;
-  key = 'research-discussion-'+owner+'-'+BoardIdentity.channel;
+  key = 'research-discussion-'+BoardIdentity.me.id+'-'+BoardIdentity.channel;
   try { draft = JSON.parse(localStorage.getItem(key) || '{}'); } catch (_) { draft = {}; }
   if (!draft || typeof draft !== 'object' || Array.isArray(draft)) draft = {};
   if (typeof draft.body !== 'string') draft.body = '';
   if (typeof draft.parent_id !== 'string') draft.parent_id = null;
   }
   const save = () => { try { localStorage.setItem(key, JSON.stringify(draft)); } catch (_) {} };
-  function status(message, error = false) {
-    $('#room-status').textContent = message;
-    $('#room-status').classList.toggle('error', error);
+  function status(message, error = false, news = false) {      // A phone shows only errors and news here; there is no room for more.
+    const line = $('#room-status');
+    line.textContent = message; line.classList.toggle('error', error); line.classList.toggle('is-news', news);
   }
   function composer() {
     const parent = items.find(item => item.id === draft.parent_id);
     $('#room-reply-context').hidden = !draft.parent_id;
-    $('#room-reply-label').textContent = parent?.deleted ? '原消息已撤回' : parent ? '回复 '+BoardIdentity.name(parent.author)+'：'+excerpt(parent.body) : '回复所选消息';
+    const label=$('#room-reply-label');
+    if(parent&&!parent.deleted)label.replaceChildren(node('span',null,'回复 '+BoardIdentity.name(parent.author)+'：'),replyPreview(parent));
+    else label.textContent=parent?.deleted?'原消息已撤回':'回复所选消息';
     $('#room-submit').setAttribute('aria-label', draft.parent_id ? '发送回复' : '发送消息');
   }
   function resizeInput() {
@@ -298,8 +238,12 @@ window.DiscussionRoom = (() => {
       const min=Math.ceil(line+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2);
       const frameHeight=parseFloat($('#msgs').style.getPropertyValue('--room-drawer-height'))||window.visualViewport?.height||innerHeight;
       const max=Math.max(min,Math.floor(frameHeight/2));
-      const height=sizing.clampInputHeight(inputHeightPreference??min,min,max);
-      input.style.setProperty('--room-input-height',height+'px');input.style.height=height+'px';return;
+      const log=$('#room-threads'),top=log.scrollTop,bottom=atBottom();
+      input.style.setProperty('--room-input-height','0px');      // Flatten first: then the measure is what the words really need.
+      const words=Math.min(input.scrollHeight,Math.ceil(line*5));
+      const height=sizing.clampInputHeight(Math.max(inputHeightPreference??min,words),min,max);
+      input.style.setProperty('--room-input-height',height+'px');input.style.height=height+'px';
+      log.scrollTop=bottom?log.scrollHeight:top;return;      // Measuring moves the messages a little; put them back.
     }
     input.style.removeProperty('--room-input-height');input.style.height = 'auto';
     input.style.height = Math.min(160, Math.max(52, input.scrollHeight))+'px';
@@ -344,7 +288,7 @@ window.DiscussionRoom = (() => {
       const end = input.selectionStart, before = input.value.slice(0,end);
       const match = before.match(/(?:^|[^\w@./:+%\-])@([a-z0-9_\u3400-\u9fff]*)$/i);
       if (document.activeElement !== input || input.selectionEnd !== end || !match || inCode(before)) { close(); return; }
-      choices = BoardIdentity.accounts.map(a => a.id).filter(name => name.toLowerCase().startsWith(match[1].toLowerCase()));
+      choices = BoardIdentity.accounts.filter(a => a.here !== false).map(a => a.id).filter(name => name !== BoardIdentity.me.id && name.toLowerCase().startsWith(match[1].toLowerCase()));
       if (!choices.length) { close(); return; }
       context = {start:end-match[1].length-1,end}; active = 0; list.replaceChildren();
       choices.forEach((name,i) => {
@@ -380,19 +324,17 @@ window.DiscussionRoom = (() => {
     });
   }
   function reply(item) {
-    if(typeof RoomExtras==='object'&&(RoomExtras.readOnly()||item.deleted))return;
+    if(RoomExtras.readOnly()||item.deleted)return;
     draft.parent_id = item.id; draft.client_id = null; save(); composer();
     $('#room-text').focus({preventScroll:true});
   }
   function jumpTo(id, auto = false) {
     const target = Array.from($('#room-threads').children).find(item => item.dataset.discussionId === id);
     if (!target) {
-      const index = items.findIndex(item => item.id === id);
-      const needed = index < 0 ? 0 : items.length - index + 6;
-      if (needed > limit && (!auto || needed <= 120)) {
-        limit = needed;
-        render({target:id, auto});
-      } else if (auto) scrollLatest(false);
+      // Loads just enough to reach the message. The automatic jump of an opening page stops at 120 messages.
+      const index = items.findIndex(item => item.id === id), needed = index < 0 ? 0 : items.length - index + 6;
+      if (needed > limit && (!auto || needed <= 120)) { limit = needed; render({target:id, auto}); }
+      else if (auto) scrollLatest(false);
       return;
     }
     const log = $('#room-threads'); log.scrollTop = target.offsetTop - log.offsetTop - 20;
@@ -403,25 +345,27 @@ window.DiscussionRoom = (() => {
     const name = item.author || '协作记录', mine = name === BoardIdentity.me.id;
     const article = node('article', 'room-message by-'+String(name).toLowerCase()+(mine ? ' mine' : ''));
     article.dataset.discussionId = item.id;
-    const avatar = node(avatars[name] ? 'button' : 'span', 'room-avatar '+name.toLowerCase(), name === 'owner' ? 'T' : name === 'Claude' ? 'C' : name === 'GPT' ? 'G' : '·');
+    const avatar = node(avatars[name] ? 'button' : 'span', 'room-avatar '+name.toLowerCase(), avatars[name] ? BoardIdentity.name(name).slice(0,1) : '·');
     if (avatars[name]) avatar.type = 'button';
     else avatar.setAttribute('aria-hidden','true');
     decorateAvatar(avatar, name);
     const content = node('div','room-message-content'), meta = node('div','room-meta');
     meta.append(node('span','room-author',BoardIdentity.name(name)));
+    if(item.channel==='study')meta.append(node('span','room-channel-label','学习'));
     if(item.source_label)meta.append(node('span','room-source-label',item.source_label));
+    if(item.held){const mark=node('span','room-source-label','手机上留的');mark.title='手机上还没打开“也能让助手动手”，所以这条没有叫谁。';meta.append(mark);}
     const time = node('time',null,String(item.created_at || '').slice(11,16));
     time.dateTime = item.created_at || ''; time.title = String(item.created_at || '').replace('T',' ').slice(0,16); meta.append(time);
     const bubble = node('div','room-bubble');
     if(item.deleted){
       article.classList.add('room-message-deleted');article.tabIndex=-1;
-      bubble.append(node('p','room-deleted-marker',RoomExtras.deletionText(item)));
+      bubble.append(ui(node('p','room-deleted-marker',RoomExtras.deletionText(item))));
       content.append(meta,bubble);article.append(avatar,content);return article;
     }
     if (item.parent_id || item.parent_deleted) {
-      const parent = byId.get(item.parent_id), quote = node('button','room-quote'); quote.type = 'button';
+      const parent = byId.get(item.parent_id), quote = ui(node('button','room-quote')); quote.type = 'button';
       const gone=item.parent_deleted===true||parent?.deleted;
-      quote.append(node('span','room-quote-author',gone ? '回复' : parent ? BoardIdentity.name(parent.author) : '回复'),node('span',null,gone ? '原消息已撤回' : parent ? excerpt(parent.body) : '查看原消息'));
+      quote.append(node('span','room-quote-author',gone ? '回复' : parent ? BoardIdentity.name(parent.author) : '回复'),replyPreview(gone?{deleted:true}:parent));
       quote.setAttribute('aria-label','查看回复的原消息');quote.disabled=!item.parent_id;quote.onclick = () => {if(item.parent_id)jumpTo(item.parent_id);};bubble.append(quote);
     }
     const text = String(item.body || ''), long = text.length > 700, open = expanded.has(item.id);
@@ -434,51 +378,66 @@ window.DiscussionRoom = (() => {
       const box=node('div','room-images');
       item.images.forEach((name,index) => {
         const url=RoomExtras.mediaURL(name); if(!url)return;
-        const button=node('button');button.type='button';button.setAttribute('aria-label','查看图片 '+(index+1));
+        const button=ui(node('button'));button.type='button';button.setAttribute('aria-label','查看图片 '+(index+1));
         const img=node('img');img.src=url;img.alt='消息图片 '+(index+1);img.loading='lazy';
         button.onclick=()=>RoomExtras.gallery(item,index,button);button.append(img);box.append(button);
       });
       bubble.append(box);
     }
-    if(item.sticker && RoomExtras.stickerURL(item.sticker.id,item.sticker.url)) {
-      const img=node('img','room-sticker');img.src=RoomExtras.stickerURL(item.sticker.id);img.alt=item.sticker.label;img.loading='lazy';bubble.append(img);
+    if(RoomExtras.stickerURL(item.sticker)) {
+      const img=ui(node('img','room-sticker'));img.src=RoomExtras.stickerURL(item.sticker);img.alt=item.sticker.label;img.loading='lazy';bubble.append(img);
     }
+    if(item.reference){const ref=ui(node('button','room-reference',byId.get(item.reference.message_id)?.deleted||item.reference.deleted?'原消息已撤回':'查看来源'));ref.type='button';ref.onclick=()=>jumpTo(item.reference.message_id);bubble.prepend(ref);}
+    for(const file of item.files || [])bubble.append(RoomExtras.fileLink(file));
     if (long) {
-      const more = node('button','room-expand',open ? '收起' : '展开全文'); more.type = 'button'; more.setAttribute('aria-expanded',String(open));
+      const more = ui(node('button','room-expand',open ? '收起' : '展开全文')); more.type = 'button'; more.setAttribute('aria-expanded',String(open));
       more.onclick = () => { if (expanded.has(item.id)) expanded.delete(item.id); else expanded.add(item.id); render(); };
       bubble.append(more);
     }
+    if(item.live)bubble.append(LiveRoom.record(item.live,item,text=>{
+      const input=$('#room-text');reply(item);if(!input.value.trim()){input.value=text;input.dispatchEvent(new Event('input',{bubbles:true}));}
+    }));
     const footer = node('div','room-foot'), button = node('button','room-reply-button','回复');
     button.type = 'button'; button.setAttribute('aria-label','回复'+BoardIdentity.name(name)+'的发言'); button.onclick = () => reply(item); if(!RoomExtras.readOnly())footer.append(button);
     footer.append(reactionControls(item));
     const actions=RoomExtras.messageActions(item,article,{reply:()=>reply(item),failed:message=>status(message,true),deleted:changed=>{
-      items=items.map(current=>current.id===item.id?changed:current);lastRevision='';
+      items=items.map(current=>current.id===item.id?changed:current);lastRevision=''; ++messageEpoch;
       RoomExtras.messageDeleted?.(item.id);render();
       Array.from($('#room-threads').children).find(row=>row.dataset.discussionId===item.id)?.focus({preventScroll:true});
       status(changed.delete_action==='delete'?'消息已删除':'消息已撤回');
     }});if(actions)footer.append(actions);
-    if(BoardIdentity.me.conversations){
-      if(item.reference){const ref=node('button','room-reference',byId.get(item.reference.message_id)?.deleted||item.reference.deleted?'原消息已撤回':'查看来源');ref.type='button';ref.onclick=()=>jumpTo(item.reference.message_id);bubble.prepend(ref);}
-      for(const file of item.files||[])bubble.append(RoomExtras.fileLink(file));
-    }
     article.setAttribute('aria-label',BoardIdentity.name(name)+(item.source_label?' · '+item.source_label:'')+' · '+String(item.created_at || ''));
     content.append(meta,bubble,footer); article.append(avatar,content); return article;
   }
   function reactionControls(item) {
     const controls=RoomExtras.reactions(item,reactionEmoji,result=>{
-      const current=items.find(message=>message.id===item.id);if(!current)return;current.reactions=result.reactions;
+      const current=items.find(message=>message.id===item.id);if(!current)return;++messageEpoch;current.reactions=result.reactions;
       const target=Array.from($('#room-threads').children).find(article=>article.dataset.discussionId===item.id)?.querySelector('.room-reactions');
       const next=reactionControls(current);target?.replaceWith(next);next.querySelector('button')?.focus({preventScroll:true});
     },message=>status(message,true));
     return controls;
   }
   function latestLabel() {
+    if($('#room-threads').hidden){$('#room-latest').hidden=true;return;}
     const count=reader?.unread.size || 0;
     $('#room-latest').textContent='↓ 回到最新消息'+(count?' · '+count+' 条未读':'');
     $('#room-latest').hidden=atBottom() && !count;
   }
   function atBottom() { const log = $('#room-threads'); return log.scrollHeight-log.scrollTop-log.clientHeight < 72; }
   function scrollLatest(acknowledge=true) { const log=$('#room-threads');log.scrollTop=log.scrollHeight;if(acknowledge && RoomExtras.visible(log))reader?.mark();latestLabel(); }
+  /* What is being written hangs at the end of the list; once it is done the saved message is fetched. */
+  function attachLive() {
+    window.LiveRoom?.attach('room',{log:$('#room-threads'),atBottom,decorateAvatar,ids:()=>items.map(p=>p.id),reload:async () => {
+      const response=await fetch('/api/discussion',{cache:'no-store'});if(!response.ok)throw new Error();
+      update(await response.json());
+    }});
+  }
+  /* Puts “@name ” into the message box. */
+  function call(id) {
+    const input=$('#room-text');input.focus({preventScroll:true});
+    input.setRangeText((input.selectionStart&&!/\s$/.test(input.value.slice(0,input.selectionStart))?' ':'')+'@'+id+' ',input.selectionStart,input.selectionEnd,'end');
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
   function render(options = {}) {
     RoomExtras.closeMenus();
     const log = $('#room-threads'), before = log.scrollHeight, position = log.scrollTop, nearBottom = atBottom();
@@ -509,8 +468,9 @@ window.DiscussionRoom = (() => {
       }
       log.append(article);previous=item;
     });
+    attachLive();
     composer();
-    if (options.target) jumpTo(options.target, options.auto);
+    if (options.target) jumpTo(options.target, !!options.auto);
     else if (options.older) log.scrollTop = position+log.scrollHeight-before;
     else if (options.forceBottom || nearBottom || !before) scrollLatest(false);
     else {
@@ -524,94 +484,109 @@ window.DiscussionRoom = (() => {
   }
   function update(data) {
     syncAvatars();
-
-    if(data && (data.channel||'main')!==BoardIdentity.channel)return;
+    if (data && (data.channel || 'main')!==BoardIdentity.channel)return;
     if (!data || data.revision === lastRevision) return;
     const firstLoad=!items.length, readNow=items.length>0 && atBottom() && RoomExtras.visible($('#room-threads'));
-    lastRevision=data.revision;items=RoomExtras.discussionItems(data.items).slice().sort((a,b)=>(Date.parse(a.created_at)||0)-(Date.parse(b.created_at)||0));
+    ++messageEpoch;lastRevision=data.revision;items=RoomExtras.discussionItems(data.items).slice().sort((a,b)=>(Date.parse(a.created_at)||0)-(Date.parse(b.created_at)||0));
     for(const item of items)if(item.deleted)RoomExtras.messageDeleted?.(item.id);
     reader?.sync(items);if(readNow)reader?.mark();
     reactionEmoji=data.reaction_emoji || reactionEmoji;
     RoomExtras.setReactionCatalog?.(data.reaction_catalog || []);
     render(firstLoad && reader?.unread.size ? {target:reader.boundary, auto:true} : {});
   }
+  const DOCUMENTS = ['.pdf','.txt','.md','.csv','.json','.docx','.xlsx','.pptx','.zip','.html'];
   function showPending() {
     const box = $('#room-attach'); box.replaceChildren(); box.hidden = !pending.length;
-    pending.forEach((p, i) => { const t = node('div','thumb'), img = node(/^image\//.test(p.file.type)?'img':'span'), x = node('button',null,'×');
-      if(img.tagName==='IMG'){img.src=p.url;img.alt='待发送的图片';}else img.textContent=p.file.name; x.type = 'button'; x.setAttribute('aria-label','移除这张图片');
-      x.onclick = () => { URL.revokeObjectURL(p.url); pending.splice(i,1); showPending(); }; t.append(img,x); box.append(t); });
+    pending.forEach((p, i) => { const t = node('div','thumb'), img = node('img'), x = node('button',null,'×');
+      if(p.file.type.startsWith('image/')){img.src=p.url;img.alt='待发送的图片';}else{img.alt=p.file.name;t.append(node('span','book-pending-name',p.file.name));} x.type = 'button'; x.setAttribute('aria-label','移除这份附件');
+      x.disabled=sending; x.onclick = () => { if(sending)return;URL.revokeObjectURL(p.url);pending.splice(i,1);draft.client_id=null;save();showPending(); }; if(p.file.type.startsWith('image/'))t.append(img);else t.classList.add('book-pending-file');t.append(x); box.append(t); });
   }
   function addFiles(files) {
-    if(RoomExtras.readOnly())return;
+    if(sending||RoomExtras.readOnly())return;
     for (const f of files) {
-      if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type) && (!BoardIdentity.me.conversations || !/\.(pdf|txt|md|csv|json|docx|xlsx|pptx|zip|html)$/i.test(f.name))) { status('请选择图片、文档或压缩包。',true); continue; }
-      if (f.size > 8*1024*1024) { status('图片太大了，每张请控制在 8 MB 以内。',true); continue; }
-      if (pending.length >= 6) { status('一次最多发 6 张图片。',true); break; }
+      if(f.type.startsWith('image/') && !/^image\/(png|jpeg|webp|gif)$/.test(f.type)){status('图片请使用 PNG、JPG、WebP、GIF。',true);continue;}
+      if(!f.type.startsWith('image/') && !DOCUMENTS.some(end=>f.name.toLowerCase().endsWith(end))){status('附件请使用图片、文档或压缩包。',true);continue;}
+      if (f.size > 8*1024*1024) { status('文件太大了，每份请控制在 8 MB 以内。',true); continue; }
+      if (pending.length >= 6) { status('一次最多发 6 份附件。',true); break; }
       pending.push({file:f, url:URL.createObjectURL(f)});
     }
     showPending(); draft.client_id = null;
   }
   const asDataUrl = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
+  let syncTimer = null;
+  function scheduleSync(epoch) {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      if (epoch !== messageEpoch) return;
+      fetch('/api/discussion', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(fresh => { if (fresh && epoch === messageEpoch) update(fresh); }).catch(() => {});
+    }, 350);
+  }
+  /* The server accepted a message: show it now, fetch the whole list a moment later. */
+  function landed(post) {
+    if (!items.some(item => item.id === post.id)) items.push({...post, can_delete: !RoomExtras.readOnly()});
+    lastRevision = ''; const epoch = ++messageEpoch; reader?.sync(items); reader?.mark(); render({forceBottom:true}); scheduleSync(epoch);
+  }
   async function submit(event) {
     event.preventDefault(); if (sending||RoomExtras.readOnly()) return;
     const body = $('#room-text').value.trim();
     if (!body && !pending.length) { status('写点内容或放张图片再发送。',true); $('#room-text').focus(); return; }
-    if(draft.client_id && draft.retry_actor && draft.retry_actor!==BoardIdentity.me.id){
-      status('这条消息以'+BoardIdentity.name(draft.retry_actor)+'发送，请切回该身份后重试。',true);return;
-    }
-    const retryActor=draft.client_id?draft.retry_actor:null;
     draft.body = body; if (!draft.client_id) draft.client_id = crypto.randomUUID(); save(); sending = true;
     const submission={body,parent_id:draft.parent_id || null,client_id:draft.client_id};
+    showPending();document.querySelectorAll('#room-form .room-pick').forEach(n=>n.disabled=true);
     $('#room-submit').disabled = $('#room-text').disabled = $('#room-cancel').disabled = true; status('正在发送…');
+    let tempId = '';
     try {
-      const images=await Promise.all(pending.filter(p=>/^image\//.test(p.file.type)).map(p=>asDataUrl(p.file)));
-      const files=await Promise.all(pending.filter(p=>!/^image\//.test(p.file.type)).map(async p=>({name:p.file.name,data:await asDataUrl(p.file)})));
-      if(retryActor && retryActor!==BoardIdentity.me.id)throw new Error('这条消息以'+BoardIdentity.name(retryActor)+'发送，请切回该身份后重试。');
-      submission.images=images;if(BoardIdentity.me.conversations)submission.files=files;submission.author=BoardIdentity.me.id;submission.channel=BoardIdentity.channel;
-      draft.retry_actor=submission.author;save();
+      const images = await Promise.all(pending.filter(p=>p.file.type.startsWith('image/')).map(p => asDataUrl(p.file)));
+      const files = pending.some(p=>!p.file.type.startsWith('image/')) ? await Promise.all(pending.filter(p=>!p.file.type.startsWith('image/')).map(async p=>({name:p.file.name,data:await asDataUrl(p.file)}))) : [];
+      submission.images=images;if(files.length)submission.files=files;submission.author=BoardIdentity.me.id;submission.channel=BoardIdentity.channel;
+      save();
+      if ($('#room-threads') && body && !images.length && !files.length) {
+        tempId = 'pending-' + submission.client_id;
+        if (!items.some(item => item.id === tempId)) {
+          const now = new Date(), pad = n => String(n).padStart(2, '0');
+          const localIso = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'T'+pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+          items.push({id: tempId, author: submission.author, body, parent_id: submission.parent_id, channel: submission.channel, created_at: localIso, images: [], files: [], deleted: false, can_delete: false});
+          render({forceBottom: true});
+        }
+      }
       const response = await fetch('/api/discussion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(submission)});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '发送遇到问题，草稿已保留。');
-      draft = {body:'',parent_id:null}; save(); $('#room-text').value = ''; resizeInput(); composer(); status('已发送');
-      pending.forEach(p => URL.revokeObjectURL(p.url)); pending = [], inputHeightPreference=null; showPending();
-      if (!items.some(item => item.id === data.post.id)) items.push(data.post);
-      lastRevision = '';reader?.sync(items);reader?.mark();render({forceBottom:true});
-      // The board refresh already carries the discussion. One shared request
-      // updates both, while the optimistic message above remains visible.
-      window.dispatchEvent(new CustomEvent('boardrefresh'));
-    } catch (error) { status(error.message || '连接遇到问题，草稿已保留。',true); }
-    finally { sending = false; $('#room-submit').disabled = $('#room-text').disabled = $('#room-cancel').disabled = false; $('#room-text').focus({preventScroll:true}); }
-  }
-  function alignMessagesWithIdentity() {
-    const authors=new Map(items.map(item=>[item.id,item.author]));
-    for(const article of $('#room-threads').children){
-      if(authors.has(article.dataset.discussionId))article.classList.toggle('mine',authors.get(article.dataset.discussionId)===BoardIdentity.me.id);
+      if (tempId) items = items.filter(item => item.id !== tempId);
+      draft = {body:'',parent_id:null}; save(); $('#room-text').value = ''; resizeInput(); composer(); const alone = window.LiveRoom?.unheard(); status(alone || '已发送', false, !!alone);
+      pending.forEach(p => URL.revokeObjectURL(p.url)); pending = []; showPending();
+      landed(data.post);
+    } catch (error) {
+      if (tempId) { items = items.filter(item => item.id !== tempId); if ($('#room-threads')) render(); }
+      status(error.message || '连接遇到问题，草稿已保留。',true);
     }
+    finally { sending = false; $('#room-submit').disabled = $('#room-text').disabled = $('#room-cancel').disabled = RoomExtras.readOnly();document.querySelectorAll('#room-form .room-pick').forEach(n=>n.disabled=RoomExtras.readOnly());showPending();$('#room-text').focus({preventScroll:true}); }
+  }
+  /* A sticker is a message of its own. The same one is sent again under the same id after a lost connection. */
+  let stickerDraft=null;
+  async function sendSticker(sticker){
+    if(sending)throw new Error('上一条正在发送。');
+    if(RoomExtras.readOnly())throw new Error('这里只能看。');
+    const parent_id=draft.parent_id||null,channel=BoardIdentity.channel;
+    if(stickerDraft?.sticker!==sticker||stickerDraft.parent_id!==parent_id||stickerDraft.channel!==channel)stickerDraft={body:'',sticker,parent_id,channel,client_id:crypto.randomUUID()};
+    sending=true;$('#room-submit').disabled=true;status('正在贴…');
+    try{
+      const response=await fetch('/api/discussion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(stickerDraft)}),data=await response.json();
+      if(!response.ok)throw new Error(data.error||'没贴上，再点一次。');
+      stickerDraft=null;draft.parent_id=null;save();landed(data.post);status('');
+    }catch(error){status(error.message,true);throw error;}
+    finally{sending=false;$('#room-submit').disabled=false;}
   }
   function init() {
+    attachLive();
     reader=RoomExtras.reader(BoardIdentity.me.id,BoardIdentity.channel);
     restoreDraft();
     syncAvatars();
     window.addEventListener('accountschange', () => { syncAvatars(); render(); });
-    window.addEventListener('identitychange', () => {
-      save();syncAvatars();composer();alignMessagesWithIdentity();
-      RoomExtras.closeMenus();items=items.map(item=>({...item,can_delete:false}));render();lastRevision='';
-      fetch('/api/discussion',{cache:'no-store'}).then(response=>response.ok?response.json():null).then(data=>data&&update(data)).catch(()=>{});
-    });
-    window.addEventListener('boardchannel', () => { save();channelPending.set(pendingChannel,pending);pendingChannel=BoardIdentity.channel;pending=channelPending.get(pendingChannel)||[];restoreDraft();reader=RoomExtras.reader(BoardIdentity.me.id,BoardIdentity.channel);$('#room-text').value=draft.body;showPending();items=[];lastRevision='';render();composer(); });
-    const members = document.querySelector('.room-members');
-    members?.removeAttribute('aria-hidden');
-    members?.querySelectorAll('.room-avatar').forEach(avatar => {
-      const name = Object.keys(avatars).find(name => avatar.classList.contains(name.toLowerCase()));
-      if (name) {
-        const button = node('button',avatar.className,avatar.textContent); button.type = 'button';
-        avatar.replaceWith(button); decorateAvatar(button, name);
-      }
-    });
     $('#room-text').value = draft.body; resizeInput();
     initMentions();
     $('#room-form').addEventListener('submit',submit);
-    $('#room-text').addEventListener('input',() => { draft.body = $('#room-text').value; draft.client_id = null;delete draft.retry_actor; save(); resizeInput(); status(draft.body ? '草稿已保存' : ''); });
+    $('#room-text').addEventListener('input',() => { draft.body = $('#room-text').value; draft.client_id = null; save(); resizeInput(); status(draft.body ? '草稿已保存' : ''); });
     $('#room-text').addEventListener('keydown',event => {
       if (event.key === 'Enter' && !event.shiftKey && !event.altKey && !event.isComposing && event.keyCode !== 229 && !event.defaultPrevented) {
         event.preventDefault(); $('#room-form').requestSubmit();
@@ -622,10 +597,10 @@ window.DiscussionRoom = (() => {
     $('#room-cancel').onclick = () => { draft.parent_id = null; draft.client_id = null; save(); composer(); };
     const attach = node('div','room-attach'); attach.id = 'room-attach'; attach.hidden = true;
     $('#room-text').closest('.room-input-wrap').before(attach);
-    const picker = node('input'); picker.type = 'file'; picker.accept = 'image/png,image/jpeg,image/webp,image/gif,.pdf,.txt,.md,.csv,.json,.docx,.xlsx,.pptx,.zip,.html'; picker.multiple = true; picker.hidden = true;
-    const pick = node('button','room-pick',BoardIdentity.me.conversations?'＋ 附件':'＋ 图片'); pick.type = 'button'; pick.title = '也可以直接粘贴或拖进来';
+    const picker = node('input'); picker.type = 'file'; picker.accept = 'image/png,image/jpeg,image/webp,image/gif,'+DOCUMENTS.join(','); picker.multiple = true; picker.hidden = true;
+    const pick = node('button','room-pick','附件'); pick.prepend(RoomCard.icon('clip')); pick.type = 'button'; pick.title = '也可以直接粘贴或拖进来';
     pick.onclick = () => picker.click(); picker.onchange = () => { addFiles(picker.files); picker.value = ''; };
-    $('#room-submit').before(pick, picker);
+    $('#room-tools').prepend(pick, picker);
     $('#room-text').addEventListener('paste', e => { const fs = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); addFiles(fs); } });
     const form = $('#room-form');
     form.addEventListener('dragover', e => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) { e.preventDefault(); form.classList.add('room-drop'); } });
@@ -634,7 +609,7 @@ window.DiscussionRoom = (() => {
     $('#room-latest').onclick = scrollLatest;
     if(RoomExtras.readOnly()){
       for(const control of [$('#room-text'),$('#room-submit'),$('#room-cancel'),pick,picker])control.disabled=true;
-      pick.hidden=true;status('访客只读');
+      pick.hidden=true;status('这里只能看');
     }
     const markVisible=()=>{if(atBottom() && RoomExtras.visible($('#room-threads')))reader.mark();latestLabel();};
     $('#room-threads').addEventListener('scroll',markVisible,{passive:true});
@@ -642,7 +617,6 @@ window.DiscussionRoom = (() => {
     new MutationObserver(markVisible).observe($('#msgs'),{attributes:true,attributeFilter:['class']});
     composer();
     initSizing();
-
   }
-  return {init,update,cleanText,jumpTo,sizing};
+  return {init,update,cleanText,jumpTo,sendSticker,sizing,resizeInput,decorateAvatar,call};
 })();

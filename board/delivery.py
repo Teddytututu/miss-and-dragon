@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 from . import storage
+from .project import ASSISTANTS
 
 PATH='attachments/delivery.json'
 
@@ -26,7 +27,7 @@ def binding(root,name):
 
 def configure(root,task,stage,dependencies=(),executor='GPT',reviewer='Claude'):
     identity=key(task,stage)
-    if executor not in {'GPT','Claude'} or reviewer not in {'GPT','Claude'} or reviewer==executor:raise ValueError('Separate executor and reviewer required')
+    if executor not in ASSISTANTS or reviewer not in ASSISTANTS or reviewer==executor:raise ValueError('Separate executor and reviewer required')
     dependencies=[key(task,name) for name in dependencies]
     with storage.locked(root):
         data=read(root)

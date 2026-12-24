@@ -5,19 +5,25 @@ from collections import defaultdict
 
 class BoardHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
+    hub = None      # The assistants working in the room; their command lines end together with the server.
+    shift = None    # Keeps an eye on the work while the owner is away.
+    def server_close(self):
+        super().server_close()
+        if self.shift is not None:self.shift.close()
+        if self.hub is not None:self.hub.close()
 from urllib.parse import urlsplit,unquote,parse_qs
-import base64,hashlib,html,io,ipaddress,json,logging,math,mimetypes,os,re,sqlite3,threading,time,uuid
-from . import project,storage,scheduler,contacts,task_eta,assets,onboarding,plan_checks,cadence
+import base64,gzip,hashlib,html,io,json,logging,math,mimetypes,os,re,sqlite3,threading,time,uuid
+from . import project,storage,scheduler,contacts,task_eta,assets,onboarding,plan_checks,cadence,live_agents,live_routes,moods,night_shift,remote,roster
 from .message_controls import reaction_state
 ASSETS=Path(__file__).resolve().parent
-STATIC={n for n in ['index.html','discussion.js','discussion.css','identity.js','identity.css','room-extras.js','room-markdown.js','room-features.css','room-collection.js','mood.js','room-collection.css','v02.js','v02.css','eta-view.js','eta-view.css','fanart.css','help.html']}
+STATIC={n for n in ['index.html','discussion.js','discussion.css','identity.js','identity.css','room-extras.js','room-markdown.js','room-features.css','room-collection.js','mood.js','room-collection.css','v02.js','v02.css','eta-view.js','eta-view.css','help.html']}
 STATIC.update({'lifecycle-view.js','lifecycle-view.css','index-tabs.js','index-tabs.css','private-notes.js','private-notes.css'})
 STATIC.update({'i18n.js','i18n.css','help.en.html'})
-STATIC.update({'notebook.css','notebook.js','XiaolaiSC-subset.woff2','visual.css','favicon-32.png','apple-touch-icon.png'})
+STATIC.update({'board.css','notebook.js','XiaolaiSC-subset.woff2','favicon-32.png','apple-touch-icon.png'})
 STATIC.update({'motion.css','motion.js','todo-notes.js','todo-notes.css'})
 STATIC.update({'plan-checks.js','plan-checks.css','cadence.js','cadence.css'})
 STATIC.update({'research-view.js','research-view.css','tree-read-sync.js'})
-STATIC.add('decisions.js')
+STATIC.update({'decisions.js','live-room.js','live-room.css','room-card.js','room-compose.js','room-paper.css','expressions.js','expressions.css','sticker-book.js','margin-stickers.js','voice-input.js','settings.js','settings.css'})
 REACTIONS={'👍':'done','❤️':'care','😂':'smile','🎉':'celebrate','👀':'review','💡':'idea'}
 def contained(root,relative):
     root=Path(root).resolve();p=root/relative
@@ -29,16 +35,15 @@ def contained(root,relative):
     return p
 
 def accounts(root):
-    p=storage.read(root/'project.json');rows=[]
-    for name,label,asset in [('owner',p['user_name'],'user'),('Claude','Claude','claude'),('GPT','GPT','gpt')]:
+    p=storage.read(root/'project.json');rows=[];here=['owner',*roster.present(root)]
+    for name,label in [('owner',p['user_name']),*((role,role) for role in project.ASSISTANTS)]:
         generated=generated_asset(root,name,'avatar')
-        file=f'generated/{name}/avatar{generated.suffix}' if generated else f'avatar-{asset}.svg'
-        avatar=dict(file=file,full=file)
-        bundled=assets.avatars().get(name,{})
-        if not generated and bundled and (ASSETS/'art'/bundled['file']).is_file():avatar=bundled
-        rows.append(dict(id=name,display_name=label,avatar=avatar))
+        file=f'generated/{name}/avatar'+(generated.suffix if generated else '')
+        # Somebody who left the board keeps name and face in old messages and appears nowhere else.
+        rows.append(dict(id=name,display_name=label,avatar=dict(file=file,full=file),here=name in here))
     return rows
 
+# A custom set drawn before version 0.4 has seven pictures: the nearest one stands in for the rest.
 MOOD_ALIASES={'happy':'smile','sleepy':'calm','proud':'smile','reading':'calm','heart':'shy',
               'cheer':'smile','pout':'teary','confused':'surprised','thinking':'calm','panic':'surprised'}
 
@@ -71,7 +76,8 @@ def conversation(root,channel=None):
     # for every message/emoji pair. Unknown historical actors keep their counts.
     grouped=defaultdict(lambda: defaultdict(list))
     for mid,actor,emoji in sorted(active):grouped[mid][emoji].append(actor)
-    emoji_order={emoji:index for index,emoji in enumerate((*REACTIONS,*legacy_keys))}
+    faces={row['key']:row for row in moods.items(root)}
+    emoji_order={emoji:index for index,emoji in enumerate((*REACTIONS,*legacy_keys,*faces))}
     from datetime import datetime,timezone
     def timestamp(p):
         d=datetime.fromisoformat(p['created_at'].replace('Z','+00:00'));return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
@@ -80,6 +86,9 @@ def conversation(root,channel=None):
     for row in posts:
         value={k:row.get(k) for k in ['id','body','parent_id','author','created_at','channel','images','files','reference']};value['images']=value['images'] or [];value['files']=value['files'] or []
         value.update(project.message_metadata(row))
+        value.update({k:row[k] for k in ('live','held') if row.get(k) and not row.get('deleted')})
+        if row.get('sticker') and not row.get('deleted'):
+            face=faces.get('expr:'+row['sticker'],{});value['sticker']=dict(id=row['sticker'],label=face.get('label','贴纸'),url=face.get('url',''))
         value.update({k:row.get(k) for k in ('deleted','deleted_by','deleted_at','delete_action','parent_deleted','reference_text')})
         value['can_delete']=not row.get('deleted',False)
         if not row.get('deleted'):value['delete_action']='withdraw' if row.get('author')=='owner' else 'delete'
@@ -89,7 +98,7 @@ def conversation(root,channel=None):
             actors=[people[actor] for actor in reactions[emoji] if actor in people])
             for emoji in sorted(reactions,key=lambda value:emoji_order.get(value,len(emoji_order))) if emoji in emoji_order]
         items.append(value)
-    result=dict(items=items,channel=channel,unified=unified,max_text=6000,reaction_emoji=[*REACTIONS,*local_keys],reaction_catalog=catalog,sticker_catalog=[])
+    result=dict(items=items,channel=channel,unified=unified,max_text=6000,reaction_emoji=[*REACTIONS,*local_keys,*faces],reaction_catalog=catalog)
     result['revision']=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest();return result
 
 def snapshot(root,channel=None,*,read_only=False):
@@ -106,7 +115,7 @@ def snapshot(root,channel=None,*,read_only=False):
         current=by_id.get(tid)
         if current:current.update({k:row[k] for k in ['title','status','owner','current_stage'] if k in row})
         else:
-            current=dict(id=tid,title=row.get('title',tid),status=row.get('status','待领'),owner=row.get('owner','GPT'),**({'current_stage':row['current_stage']} if 'current_stage' in row else {}))
+            current=dict(id=tid,title=row.get('title',tid),status=row.get('status','待领'),owner=row.get('owner') or roster.lead(root),**({'current_stage':row['current_stage']} if 'current_stage' in row else {}))
             tasks.append(current);by_id[tid]=current
     for run in overview.get('runs',[]):run.update(state.get('runs',{}).get(run.get('id'),{}))
     from datetime import datetime,timedelta
@@ -127,8 +136,10 @@ def snapshot(root,channel=None,*,read_only=False):
         if isinstance(value,str):
             url=readers.get(str((root/value).resolve()))
             if url:row['reader_url']=url
+    from . import new_reports
+    overview['recent_reports']=new_reports.newest(root,overview.get('links',[]))
     if not storage.read(root/'project.json',{}).get('onboarding_complete'):
-        overview['todo']=[dict(what='告诉 Claude 你的研究问题和想要的成果',when='开始时',how='在讨论室告诉大小姐')] + [r for r in overview.get('todo',[]) if r.get('what') not in ['写下一句研究问题与希望得到的成果','告诉 Claude 你的研究问题和想要的成果']]
+        overview['todo']=[dict(project.FIRST_STEP)] + [r for r in overview.get('todo',[]) if r.get('what') not in ['写下一句研究问题与希望得到的成果','告诉 Claude 你的研究问题和想要的成果',project.FIRST_STEP['what']]]
     try:
         from . import cognitive_scheduler as _cog
         _cog_state=_cog.load_state(root)
@@ -189,12 +200,14 @@ def file_upload(root,value):
     with p.open('xb') as f:f.write(blob)
     return dict(id=identifier,name=name,bytes=len(blob),url='/chat-file/'+identifier)
 
-def create_server(root,port=8780,open_file=None,*,read_only=False):
+def create_server(root,port=8780,open_file=None,*,read_only=False,spawn=None):
     root=Path(root).resolve()
     from .file_cache import FileCache
     from . import wake_store as _wake_store
     from . import session_registry as _session_registry
     media_cache=FileCache()
+    hub=None if read_only else live_agents.Hub(root,**({'spawn':spawn} if spawn else {}))
+    access=remote.Access(root)
     _bus_lock=threading.Lock()
     _bus_state=[None,None]
     def get_wake_bus():
@@ -236,6 +249,10 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
         def respond(self,status,value=b'',mime='application/json; charset=utf-8',headers=()):
             if isinstance(value,dict):value=json.dumps(value,ensure_ascii=False,allow_nan=False).encode()
             if isinstance(value,str):value=value.encode()
+            if (status==200 and len(value)>2048 and not getattr(self,'local',True) and self.command!='HEAD'
+                    and mime.startswith(('text/','application/json','application/javascript')) and 'gzip' in (self.headers.get('Accept-Encoding') or '')):
+                value=gzip.compress(value,5)      # Only what travels to a phone is worth packing.
+                headers=(*headers,('Content-Encoding','gzip'),('Vary','Accept-Encoding'))
             self.send_response(status)
             overridden={key.lower() for key,_ in headers}
             for key,val in [('Content-Type',mime),('Content-Length',str(len(value))),('Cache-Control','no-store, private'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")]:
@@ -266,16 +283,14 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             if not isinstance(value,dict):raise ValueError('JSON object required')
             return value
         def dispatch(self):
-            authority=self.headers.get('Host','');host=urlsplit('http://'+authority).hostname
-            hosts={'127.0.0.1','localhost','::1'}
-            if host not in hosts or self.headers.get('Forwarded') or any(k.lower().startswith('x-forwarded-') for k in self.headers):return self.reject('Use the direct board address')
-            local=ipaddress.ip_address(self.client_address[0]).is_loopback
-            if not local:return self.reject('Use the local board address')
-            if self.command=='POST' and self.headers.get('X-Board-Identity') not in {None,'owner'}:return self.reject('Browser identity is the project owner')
+            authority=self.headers.get('Host','')
             route=unquote(urlsplit(self.path).path)
+            if self.command=='POST' and self.headers.get('X-Board-Identity') not in {None,'owner'}:return self.reject('Browser identity is the project owner')
+            place=access.admit(self,route,ASSETS/'login.html')
+            if place is None:return
+            self.local=place=='computer'
             query=parse_qs(urlsplit(self.path).query,keep_blank_values=True)
             channel=project.channel_id((query.get('channel') or ['main'])[0])
-            if self.command=='POST' and self.headers.get('Origin')!='http://'+authority:return self.reject('Use the board page to send requests')
             if self.command=='POST' and read_only:return self.reject('This preview is read-only')
             if route=='/api/settings' and self.headers.get('X-Board-Identity') not in {None,'owner'}:return self.reject('Settings belong to the project owner')
             if self.command in {'GET','HEAD'} and route=='/api/avatar/catalog':
@@ -295,8 +310,10 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 if not path.is_file():return self.respond(404,dict(error='Choose an available packet file'))
                 mime='text/plain; charset=utf-8' if path.suffix in {'.md','.txt','.csv'} else 'application/octet-stream'
                 return self.media(path,mime)
+            may_drive=live_routes.allowed(self,hub,access)
             from . import private_notes
-            if private_notes.dispatch(self,root,route,query):return
+            if private_notes.dispatch(self,root,route,query,hub.submit_private if may_drive else None):return
+            if live_routes.dispatch(self,hub,access,route,query):return
             if route=='/api/agent/sessions' and self.command=='GET':
                 session_reg=get_session_reg()
                 if session_reg is None:return self.respond(503,dict(error='Session registry unavailable'))
@@ -535,7 +552,19 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     return self.respond(200,dict(ok=True,path=target_path,approved=approved))
                 if route=='/api/decision':
                     from . import decisions
-                    return self.respond(200,decisions.choose(root,'owner',p))
+                    answer=decisions.choose(root,'owner',p);row=answer['decision']
+                    # Said in the room as well, so whoever asked goes on at once. Choosing the same option again says nothing new.
+                    said=(f"@{row['by']} " if row['by'] in project.ASSISTANTS else '')+f"[#{row['id']} | {row['title']}] → {row['options'][row['chosen']]}"+(f"\n{row['note']}" if row['note'] else '')
+                    made=[]
+                    project.post(root,'owner',said,client_id='decision-'+decisions.selection_key(row)[:40],route=hub.called if may_drive else lambda *_:dict(held=True),made=made)
+                    if may_drive:
+                        for new in made:hub.submit(new)
+                    try:
+                        _wb=get_wake_bus()
+                        if _wb is not None:_wb.invalidate(force=True)
+                    except Exception:
+                        pass
+                    return self.respond(200,answer)
                 if route=='/api/avatar/select':
                     from .plugins import asset_choices
                     return self.respond(200,asset_choices.select(root/'attachments/avatar-catalog',root/'attachments/avatar-choices',p.get('member','owner'),p['id'],p['crop']))
@@ -595,7 +624,11 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                         return self.respond(201,dict(post=project.project_message(root,prior)))
                     names=[image_upload(root,x) for x in images]
                     uploaded=[file_upload(root,x) for x in files]
-                    post=project.post(root,'owner',p.get('body',''),p.get('parent_id'),p.get('client_id'),names,channel,uploaded,digest)
+                    made=[]
+                    post=project.post(root,'owner',p.get('body',''),p.get('parent_id'),p.get('client_id'),names,channel,uploaded,digest,sticker=p.get('sticker'),
+                                      route=hub.called if may_drive else lambda *_:dict(held=True),made=made)
+                    if may_drive:
+                        for new in made:hub.submit(new)
                     try:
                         _wb=get_wake_bus()
                         if _wb is not None:_wb.invalidate(force=True)
@@ -613,10 +646,11 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                     mid=p.get('message_id');emoji=p.get('emoji')
                     legacy_removal=(p.get('active') is False and isinstance(emoji,str) and re.fullmatch(r'bili:[0-9]+',emoji)
                                     and (mid,'owner',emoji) in reaction_state(storage.lines(root/'attachments/discussion/reactions.jsonl')))
-                    local_keys={row['key'] for row in local_reaction_catalog(root)}
+                    local_keys={row['key'] for row in [*local_reaction_catalog(root),*moods.items(root)]}
                     if set(p)!={'message_id','emoji','active'} or not isinstance(emoji,str) or (emoji not in REACTIONS and emoji not in local_keys and not legacy_removal) or type(p.get('active')) is not bool or not any(x['id']==mid and not x.get('deleted') for x in project.all_posts(root)):raise ValueError('Choose an active conversation message and reaction')
                     with storage.locked(root):storage.append(root/'attachments/discussion/reactions.jsonl',dict(message_id=mid,emoji=emoji,active=p['active'],actor='owner'))
                     return self.respond(200,dict(message_id=mid,reactions=next(x['reactions'] for c in project.CHANNELS for x in conversation(root,c)['items'] if x['id']==mid)))
+                if route=='/api/mood':return self.respond(200,moods.choose(root,p))
                 if route=='/api/cadence':return self.respond(200,cadence.configure(root,p))
                 if route=='/api/display-name':return self.respond(200,project.display_name(root,p.get('user_name')))
                 if route=='/api/project':return self.respond(200,project.configure(root,p.get('question'),p.get('deliverable'),p.get('user_name')))
@@ -637,14 +671,15 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 return self.respond(404,dict(error='Choose a project action'))
             if route in ['/','/index.html']:
                 text=(ASSETS/'index.html').read_text(encoding='utf-8');p=storage.read(root/'project.json')
-                text=text.replace('__SITE_TITLE__',html.escape(p['name'])).replace('__GREETING_LITERAL__',json.dumps(p['user_name']+'，',ensure_ascii=False).replace('<','\\u003c'))
+                text=text.replace('__SITE_TITLE__',html.escape(p['name'])).replace('__GREETING_LITERAL__',json.dumps(p['user_name']+'，',ensure_ascii=False).replace('<','\\u003c')).replace('__TEAM_LITERAL__',json.dumps(hub.team if hub else roster.present(root)))
                 return self.respond(200,text,'text/html; charset=utf-8')
             if route=='/favicon.ico':return self.respond(204,b'','image/x-icon')
-            if route=='/api/me':return self.respond(200,dict(id='owner',local=local,listener=self.server.server_address[0],channel='main',channels=list(project.CHANNELS),conversations=True))
+            if route=='/api/me':return self.respond(200,dict(id='owner',local=self.local,listener=self.server.server_address[0],channel='main',channels=list(project.CHANNELS),conversations=True))
             if route=='/api/settings':
                 from .replenish_gate import saved_runway_threshold
                 return self.respond(200,dict(settings=dict(gpuRunwayAlertHours=saved_runway_threshold(storage.read(root/'overview.json',{})))))
             if route=='/api/accounts':return self.respond(200,dict(accounts=accounts(root)))
+            if route=='/api/expressions':return self.respond(200,moods.snapshot(root))
             if route=='/api/board':
                 value=snapshot(root,channel if 'channel' in query else None,read_only=read_only)
                 if (query.get('since') or [None])[0]==value['revision']:return self.respond(204)
@@ -669,27 +704,24 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
             name=route[1:]
             if route=='/help':name='help.html'
             if name in STATIC:return self.media(ASSETS/name)
-            if re.fullmatch(r'/(?:art|reactions)/[a-z0-9_-]+\.(?:svg|png|json)',route):
-                path=contained(ASSETS,route[1:])
-                if path.is_file():return self.media(path)
+            picture=re.fullmatch(r'/(sticker|room-art|margin-img)/([a-z0-9-]+\.webp)',route)
+            if picture:
+                path=ASSETS/{'sticker':'stickers','room-art':'room-art','margin-img':'margin'}[picture[1]]/picture[2]
+                if path.is_file():return self.media(path,'image/webp')
             if re.fullmatch(r'/room-reactions/[0-9]+\.png',route):
                 if any(row['url']==route for row in local_reaction_catalog(root)):
                     path=contained(root/'emotes',route.rsplit('/',1)[1])
                     return self.media(path,'image/png',headers=[('X-Content-Type-Options','nosniff')])
-            if re.fullmatch(r'/generated/(?:owner|Claude|GPT)/(?:avatar|calm|surprised|wink|smile|shy|teary|happy|sleepy|proud|reading|heart|cheer|pout|confused|thinking|panic)(?:\.(?:png|svg))?',route):
+            if re.fullmatch(r'/generated/(?:owner|Claude|GPT|Gemini)/[a-z][a-z0-9-]{0,40}(?:\.(?:png|svg))?',route):
                 who,mood=route.split('/')[-2:];mood=re.sub(r'\.(?:png|svg)$','',mood)
                 path=generated_asset(root,who,mood)
                 svg_headers=[('Content-Security-Policy',"sandbox; default-src 'none'; style-src 'unsafe-inline'")]
                 if path:
                     svg=path.suffix=='.svg'
                     return self.media(path,'image/svg+xml' if svg else 'image/png',headers=svg_headers if svg else ())
-                who='user' if who=='owner' else who.lower()
-                stem=f'avatar-{who}' if mood=='avatar' else f'{who}-{mood}'
-                bundled=ASSETS/'art'/(stem+'.png')
-                if bundled.is_file():return self.media(bundled,'image/png')
-                fallback=ASSETS/'art'/(stem+'.svg')
-                if not fallback.is_file():fallback=ASSETS/'art'/f'{who}-{MOOD_ALIASES.get(mood,"calm")}.svg'
-                return self.media(fallback,'image/svg+xml',headers=svg_headers)
+                bundled=moods.bundled(who,mood)
+                if bundled:return self.media(bundled,'image/webp')
+                return self.respond(404,dict(error='Choose an existing picture'))
             if re.fullmatch(r'/chat-img/[a-f0-9]{32}\.png',route):
                 if not any(route.rsplit('/',1)[1] in p.get('images',[]) for p in project.all_posts(root)):return self.respond(404,dict(error='Choose an active conversation image'))
                 path=contained(root/'attachments/discussion/images',route.rsplit('/',1)[1])
@@ -715,5 +747,7 @@ def create_server(root,port=8780,open_file=None,*,read_only=False):
                 logging.getLogger(__name__).exception('Storage unavailable at %s', urlsplit(self.path).path)
                 self.respond(503,dict(error='Local storage is busy; try again shortly'))
         do_GET=do_POST=do_HEAD=handle_request
-    server=BoardHTTPServer(('127.0.0.1',port),Handler);server.daemon_threads=True
+    server=BoardHTTPServer(('127.0.0.1',port),Handler);server.daemon_threads=True;server.hub=hub
+    if hub is not None:
+        server.shift=night_shift.NightShift(hub);server.shift.start()
     return server

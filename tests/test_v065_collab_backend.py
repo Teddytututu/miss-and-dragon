@@ -177,6 +177,11 @@ class CollabBackendV065Tests(unittest.TestCase):
             self.assertEqual(res_fb["status"], "posted")
             self.assertTrue(res_fb["skeptic"].startswith("skeptic_fallback:"))
 
+    def test_shipped_providers_are_off_and_only_read(self) -> None:
+        shipped = json.loads((Path(__file__).resolve().parents[1] / "collab-providers.json").read_text(encoding="utf-8"))
+        self.assertIs(shipped["enabled"], False)
+        self.assertEqual((shipped["builder"]["permission_mode"], shipped["skeptic"]["sandbox"]), ("plan", "read-only"))
+
     def test_10_orchestrator_enforces_daily_cap_and_context_budget(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

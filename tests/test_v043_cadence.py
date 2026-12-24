@@ -73,7 +73,7 @@ class CadenceTests(unittest.TestCase):
             self.assertEqual(req('/api/cadence',{'overrides':{'lead':{'minutes':19}}})[0],400)
             self.assertEqual(req('/api/cadence',{'order':cadence.IDS[::-1]},'https://example.com')[0],403)
             self.assertEqual(req('/api/display-name',{'user_name':'Example'})[1]['user_name'],'Example')
-            self.assertIn('告诉 Claude',snapshot(self.root)['overview']['todo'][0]['what'])
+            self.assertIn('说说你想做什么',snapshot(self.root)['overview']['todo'][0]['what'])
             self.assertEqual(req('/api/project',{'question':'Which approach?','deliverable':'A comparison'})[0],200)
             self.assertEqual(snapshot(self.root)['overview']['todo'],[])
         finally:server.shutdown();server.server_close();thread.join()

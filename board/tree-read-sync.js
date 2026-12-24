@@ -39,7 +39,7 @@
         apply(state);
         const overview = getOverview();
         if (overview) originalRender(overview, true);
-      }).catch(error => { console.error(error); alert('已读状态保存遇到问题，请重试。'); });
+      }).catch(error => { console.error(error); const words = '已读状态保存遇到问题，请重试。'; alert(window.BoardI18n ? BoardI18n.say(words) : words); });
       return writes;
     }
     setVersions({});

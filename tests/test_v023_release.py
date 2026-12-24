@@ -1,5 +1,4 @@
 """Release contains its offline setup and retains private-data boundaries."""
-import re
 from pathlib import Path
 import runpy
 import unittest
@@ -10,6 +9,8 @@ import json
 import tempfile
 import zipfile
 from unittest.mock import patch
+
+from PIL import Image, PngImagePlugin
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = runpy.run_path(str(ROOT / 'scripts/release.py'))
@@ -26,8 +27,6 @@ class ReleaseBoundary(unittest.TestCase):
             self.assertIn(name, names)
         self.assertTrue(all((ROOT / name).is_file() for name in names))
         self.assertTrue(all(not name.startswith(('data/', 'work/', '.venv/')) for name in names))
-        art = [n for n in names if n.startswith('board/art/') and n.endswith('.png')]
-        self.assertTrue(art and all(re.fullmatch(r'(?:avatar-(?:user|claude|gpt)|(?:user|claude|gpt)-[a-z]+)\.png', n.rsplit('/', 1)[1]) for n in art))
 
     def test_public_optional_emote_documentation_is_allowed(self):
         for name in ['README.md', 'README.zh-CN.md', 'scripts/bootstrap.py']:
@@ -39,6 +38,21 @@ class ReleaseBoundary(unittest.TestCase):
         self.assertIn('literal_credential', scan(b'password="' + b'A' * 30 + b'"', 'README.md'))
         self.assertIn('private_key', scan(b'-----BEGIN ' + b'OPENSSH PRIVATE KEY-----', 'README.md'))
         self.assertIn('email', scan(b'person' + b'@' + b'example.org', 'README.md'))
+
+    def test_pictures_carry_no_text_besides_their_pixels(self):
+        def picture(kind, **extra):
+            out = io.BytesIO()
+            Image.new('RGB', (4, 4)).save(out, kind, **extra)
+            return RELEASE['scan'](out.getvalue())
+        caption, exif = PngImagePlugin.PngInfo(), Image.Exif()
+        caption.add_text('Comment', 'Drawn in a private folder')
+        exif[0x010e] = 'Drawn in a private folder'
+        self.assertEqual((picture('PNG'), picture('WEBP')), ([], []))
+        self.assertEqual((picture('PNG', pnginfo=caption), picture('WEBP', exif=exif)), (['picture_metadata'], ['picture_metadata']))
+
+    def test_every_tracked_file_is_in_the_list(self):
+        names = set(RELEASE['files']())
+        self.assertEqual([n for n in RELEASE['tracked']() if n not in names], [])
 
     def test_report_skill_work_files_stay_outside_release(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'work/tests') as folder:

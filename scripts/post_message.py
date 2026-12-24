@@ -6,9 +6,9 @@ from board.environment import use_project_environment
 if __name__=='__main__':use_project_environment(__file__)
 from board.project import post,channel_id,ledger,message_metadata,all_posts,delete_message
 from board.app import image_upload,file_upload
-from board import storage
+from board import storage,house_rules
 from board.writing import validate_message
-p=argparse.ArgumentParser();p.add_argument('author',choices=['Claude','GPT'],nargs='?');p.add_argument('text',nargs='?');p.add_argument('--reply');p.add_argument('--task');p.add_argument('--delete',metavar='MESSAGE_ID');p.add_argument('--image',action='append',type=Path,default=[]);p.add_argument('--file',action='append',type=Path,default=[]);p.add_argument('--root',type=Path,default=ROOT/'data');p.add_argument('--channel');p.add_argument('--recent',action='store_true');p.add_argument('--limit',type=int,default=12);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('author',choices=['Claude','GPT','Gemini'],nargs='?');p.add_argument('text',nargs='?');p.add_argument('--reply');p.add_argument('--task');p.add_argument('--delete',metavar='MESSAGE_ID');p.add_argument('--image',action='append',type=Path,default=[]);p.add_argument('--file',action='append',type=Path,default=[]);p.add_argument('--root',type=Path,default=ROOT/'data');p.add_argument('--channel');p.add_argument('--recent',action='store_true');p.add_argument('--limit',type=int,default=12);a=p.parse_args()
 channel=channel_id(a.channel or 'main')
 if a.delete:
  if not a.author or a.text is not None or a.reply or a.task or a.image or a.file or a.recent:p.error('Withdrawal uses an assistant identity and --delete MESSAGE_ID')
@@ -19,6 +19,8 @@ if a.recent:
  print(json.dumps([dict(row,**message_metadata(row)) for row in rows[-max(1,min(a.limit,100)):]],ensure_ascii=False,indent=2));raise SystemExit(0)
 if not a.author or a.text is None:p.error('Provide an assistant and message, or --recent')
 problems=validate_message(a.text)
+hits=house_rules.broken(a.root,a.text,count=True)
+if hits:problems.append('Held back by a rule the owner set: '+house_rules.explain(hits))
 if problems:p.error('; '.join(problems))
 if len(a.image)+len(a.file)>6:p.error('Up to six attachments')
 images=[];files=[]

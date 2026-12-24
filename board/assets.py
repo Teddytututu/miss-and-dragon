@@ -1,13 +1,5 @@
-"""Bundled character art."""
-from pathlib import Path
+"""Optional local reaction images."""
 import json
-
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def avatars():
-    path=ROOT/'board/art/fanart.json'
-    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
 
 
 def reaction_catalog(data):

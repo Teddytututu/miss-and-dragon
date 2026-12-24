@@ -1,73 +1,39 @@
-# Bundled artwork and optional replacements
+# Pictures: what ships and how to replace it / 图片：自带哪些，怎么换
 
-Original MIT SVG characters ship with this archive. Local custom artwork keeps priority. Reactions use Unicode.
+## What ships / 自带的图
 
-本归档采用原创 MIT SVG 人物图，优先使用本地自定义图片。回应采用 Unicode 表情。
+| Files | Used for |
+| --- | --- |
+| `board/stickers/<character>-<mood>.webp` | Portraits, moods and stickers. Characters: `owner`, `claude`, `gpt`, `gemini` |
+| `board/margin/*.webp` | Page margins: `scene-*` and `solo-*` are pictures of the characters, `item-*` are small objects |
+| `board/room-art/*.webp` | Paper, covers, tape and stamps of the discussion room |
 
-Every bundled SVG below is an original geometric illustration created for this project, licensed under MIT.
+The 32 moods and their Chinese labels are listed once, in `LABELS` in `board/moods.py`. `avatar` means the calm picture. Three older mood names keep working: `smile` shows `happy`, `proud` shows `smug`, `reading` shows `focused`.
 
-| File | Source | License |
-| --- | --- | --- |
-| board/art/avatar-claude.svg | Original project SVG | MIT |
-| board/art/avatar-gpt.svg | Original project SVG | MIT |
-| board/art/avatar-user.svg | Original project SVG | MIT |
-| board/art/claude-calm.svg | Original project SVG | MIT |
-| board/art/claude-shy.svg | Original project SVG | MIT |
-| board/art/claude-smile.svg | Original project SVG | MIT |
-| board/art/claude-surprised.svg | Original project SVG | MIT |
-| board/art/claude-teary.svg | Original project SVG | MIT |
-| board/art/claude-wink.svg | Original project SVG | MIT |
-| board/art/gpt-calm.svg | Original project SVG | MIT |
-| board/art/gpt-shy.svg | Original project SVG | MIT |
-| board/art/gpt-smile.svg | Original project SVG | MIT |
-| board/art/gpt-surprised.svg | Original project SVG | MIT |
-| board/art/gpt-teary.svg | Original project SVG | MIT |
-| board/art/gpt-wink.svg | Original project SVG | MIT |
-| board/art/user-calm.svg | Original project SVG | MIT |
-| board/art/user-shy.svg | Original project SVG | MIT |
-| board/art/user-smile.svg | Original project SVG | MIT |
-| board/art/user-surprised.svg | Original project SVG | MIT |
-| board/art/user-teary.svg | Original project SVG | MIT |
-| board/art/user-wink.svg | Original project SVG | MIT |
-| board/reactions/care.svg | Original project SVG | MIT |
-| board/reactions/celebrate.svg | Original project SVG | MIT |
-| board/reactions/done.svg | Original project SVG | MIT |
-| board/reactions/idea.svg | Original project SVG | MIT |
-| board/reactions/review.svg | Original project SVG | MIT |
-| board/reactions/smile.svg | Original project SVG | MIT |
+32 种心情和中文名只在 `board/moods.py` 的 `LABELS` 写一次。`avatar` 就是从容那张。以前的三个名字照样能用：`smile` 对应 `happy`，`proud` 对应 `smug`，`reading` 对应 `focused`。
 
-The persona JSON files contain prompts for the avatar and six expressions. When the user asks to replace the bundled images, a deployment may use an image-capable assistant to generate a consistent original set, then save validated PNG or original SVG files under data/attachments/generated/Claude/ or GPT/. Generated replacements stay in runtime data; the original placeholders remain available. The six reaction illustrations are original project SVGs.
+The character pictures are AI-generated fan art after the AI-girl designs by ZipZipPipe on Bilibili; the whale girl began as an original character by 上善无形. 人物图片是 AI 生成的二创，参考 B 站 ZipZipPipe 的 AI 娘设定；鲸鱼娘的原角色出自上善无形。
 
-用户提出换图需求后，助手可按人设 JSON 中的头像与六种表情提示词生成替换图，存入 `data/attachments/generated/Claude/` 或 `GPT/`，同时保留原有图片。生成格式采用 PNG 或原创 SVG。
+## Use your own / 换成自己的
 
-## Additional mood placeholders
+Save PNG or SVG files under `data/attachments/generated/<role>/`, where the role is `owner`, `Claude`, `GPT` or `Gemini`:
 
-| File | Source | License |
-| --- | --- | --- |
-| board/art/claude-cheer.svg | Original project SVG | MIT |
-| board/art/claude-confused.svg | Original project SVG | MIT |
-| board/art/claude-happy.svg | Original project SVG | MIT |
-| board/art/claude-heart.svg | Original project SVG | MIT |
-| board/art/claude-panic.svg | Original project SVG | MIT |
-| board/art/claude-pout.svg | Original project SVG | MIT |
-| board/art/claude-proud.svg | Original project SVG | MIT |
-| board/art/claude-reading.svg | Original project SVG | MIT |
-| board/art/claude-sleepy.svg | Original project SVG | MIT |
-| board/art/claude-thinking.svg | Original project SVG | MIT |
+- `avatar.png` replaces the portrait;
+- a file named after a mood, such as `happy.png`, replaces that mood;
+- any other lowercase name, such as `dancing.png`, becomes an extra sticker at the end of the picker.
 
+If both formats exist for one name, the newer file is shown (PNG wins an exact tie). Delete your file and the bundled picture comes back. Your files stay in the data directory and are never part of a release.
 
-## Runtime artwork creation record
+把 PNG 或 SVG 放进 `data/attachments/generated/<角色>/`：`avatar.png` 换头像，和心情同名的（比如 `happy.png`）换那一种心情，别的小写名字（比如 `dancing.png`）会排在贴纸最后面。删掉自己的图，自带的就回来。这些图只在本机数据目录里，不进发布包。
 
-For each optionally generated set, append its role, actual creator or tool, original prompt, file basenames, format and license or usage basis to local `data/attachments/generated/artwork-record.jsonl`. Keep deployment-specific provenance in that runtime record. A compact view may use this shape:
+An assistant that can draw may generate a set after the user asks for new pictures; the persona JSON files contain prompts for a portrait and six expressions. 用户提出换图以后，会画图的助手可以按人设 JSON 里的提示词生成一套。
+
+## Record what was generated / 记下生成的图
+
+For each generated set, append the role, the actual creator or tool, the original prompt, file names, format and usage basis to the local `data/attachments/generated/artwork-record.jsonl`. A compact view may use this shape:
 
 | Role | Creator / capability | Prompt | Files | Format | Usage basis |
 | --- | --- | --- | --- | --- | --- |
-| Example assistant | Actual generator or SVG author | Original deployment prompt | avatar plus six expressions | PNG or SVG | Original creation / deployment's chosen terms |
+| Example assistant | Actual generator or author | Original prompt | Portrait plus six expressions | PNG or SVG | Original creation / your chosen terms |
 
-Runtime file selection accepts `.png` and `.svg` for the same basename and chooses the latest modification time (PNG wins an exact tie). Mood aliases map the extended header expressions to related basic generated expressions. Original source SVG placeholders retain their MIT license.
-
-## Bundled character artwork
-
-The release includes original MIT SVG character drawings. Historical image reactions display as 🙂.
-
-发行包内含原创 MIT SVG 人物图。历史图片表情显示为 🙂。
+Historical image reactions display as 🙂. 历史图片表情显示为 🙂。

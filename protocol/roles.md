@@ -1,5 +1,5 @@
-This page is for the two AI assistants; users can skip it.
-For an overview, see “How it works” in the README.
+This page is for the assistants; users can skip it.
+For an overview, see [Architecture](../docs/ARCHITECTURE.md).
 
 # Roles and authorization
 
@@ -7,12 +7,14 @@ Use the [task lifecycle](lifecycle.md) for registration, execution, review and a
 
 | Participant | Responsibility | Decision boundary |
 | --- | --- | --- |
-| User, default display name 你 | Project goal, personal choices, resources and final tradeoffs | Direct user instructions take precedence |
-| Claude | Research direction, design, evidence, report review and task acceptance | Register tasks and start conditions on the board; put review decisions in the task |
-| GPT | Experiments, implementation, organization, engineering recovery and delivery | Execute within authorization; dispatch workers and integrate results |
-| Optional work-information assistant | Daily work candidates | Use existing authorization and submit candidates for research-lead review |
+| User, default display name Big Fish | Project goal, personal choices, resources and final tradeoffs | Direct user instructions take precedence |
+| The lead: the first of Claude, GPT and Gemini who is on the board and installed | Research direction, design, evidence, report review and task acceptance | Register tasks and start conditions on the board; put review decisions in the task |
+| The executor: the others on the board | Experiments, implementation, organization, engineering recovery and delivery | Execute within authorization; dispatch workers and integrate results |
+| Optional work-information assistant | Daily work candidates | Use existing authorization and submit candidates for the lead's review |
 
-Preserve the user's wording and time when relaying a request, distinguishing it from other speakers and assistant advice. Later direct instructions supersede earlier arrangements. Expanded reading, external accounts and permission changes require their applicable user authorization. A login establishes identity; reading, sending, submitting and paying each follow the task's scope. Claude owns scientific changes and brings user tradeoffs to the user. GPT delivers through the board; Claude records acceptance. Workers hold one task and declared paths. Shared writes use locks, recovery state lives under data/attachments/state.json, and human conversation carries useful results and decisions.
+Any one of the three is enough. An assistant who is alone on the board is both lead and executor and reviews its own work; with two or more, whoever did the work does not accept it. The user picks who is on the board under “Who is on the board” in the settings, and the lead changes with it. Where the rest of this page says Claude and GPT, it means the lead and the executor when all three are there.
+
+Preserve the user's wording and time when relaying a request, distinguishing it from other speakers and assistant advice. Later direct instructions supersede earlier arrangements. Expanded reading, external accounts and permission changes require their applicable user authorization. A login establishes identity; reading, sending, submitting and paying each follow the task's scope. The lead owns scientific changes and brings user tradeoffs to the user. The executor delivers through the board; the lead records acceptance. Workers hold one task and declared paths. Shared writes use locks, recovery state lives under data/attachments/state.json, and human conversation carries useful results and decisions.
 
 ## Executor chat split
 

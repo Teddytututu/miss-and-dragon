@@ -5,9 +5,16 @@ import subprocess,sys,tempfile,unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from board import project,storage
+from board import lifecycle,project,storage
 from board.lifecycle import transition,check,estimate_progress,declared_eta
 
+
+def setUpModule():
+    # The clock times below are written in one zone; the computer running them may be in another.
+    lifecycle.CLOCK = timezone(timedelta(hours=8))
+
+def tearDownModule():
+    lifecycle.CLOCK = None
 
 class Forecast(unittest.TestCase):
     def setUp(self):

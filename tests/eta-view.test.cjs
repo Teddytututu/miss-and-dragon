@@ -1,3 +1,5 @@
+// The expected clock times below are written in this zone, whatever the computer's own zone is.
+process.env.TZ='Asia/Shanghai';
 const test=require('node:test');const assert=require('node:assert/strict');const eta=require('../board/eta-view.js');
 const now=new Date('2026-10-23T15:58:00Z');
 test('daily captions keep their counters outside completion bars',()=>{
@@ -106,17 +108,17 @@ test('task DOM shows goal, deliverable and one current line while preserving exp
   addEventListener(name,handler){this.handlers[name]=handler;}
   querySelector(tag){for(const child of this.children){if(child.tagName===tag)return child;const match=child.querySelector?.(tag);if(match)return match;}return null;}
  }
- const box=new Element('div'),nodes=[],texts=[];
+ const box=new Element('div'),nodes=[];
  const el=(tag,cls,text)=>{const value=new Element(tag);value.className=cls||'';value.textContent=text??'';nodes.push(value);return value;};
- const context={EtaView:eta,CODE:/T\d+/g,$:()=>box,el,document:{createElement:tag=>new Element(tag),createTextNode:text=>{texts.push(text);return {textContent:text};}}};
+ const context={EtaView:eta,BoardIdentity:{team:['Claude','GPT','Gemini']},$:()=>box,el,own:el,preferences:{get:()=>null,set(){}},document:{createElement:tag=>new Element(tag)}};
  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../board/lifecycle-view.js'),'utf8'),context);
  const html=fs.readFileSync(require('node:path').join(__dirname,'../board/index.html'),'utf8');
- vm.runInNewContext(html.slice(html.indexOf('const openState ='),html.indexOf('function linkOrText('))+html.slice(html.indexOf('function taskState('),html.indexOf('function renderFiles('))+'\nthis.renderTasks=renderTasks;',context);
+ vm.runInNewContext(html.slice(html.indexOf('const openState ='),html.indexOf('function linkOrText('))+html.slice(html.indexOf('const CODE ='),html.indexOf('function taskNames('))+html.slice(html.indexOf('function taskState('),html.indexOf('/* When each assistant last looked around'))+'\nthis.renderTasks=renderTasks;',context);
  const forecast={mode:'paused',remaining_seconds:7200,basis:'Full recovery explanation',previous_deliveries:[{scope:'Earlier release',at:'2026-10-23T20:00:00+08:00'}]};
  const overview={task_etas:{T002:forecast},task_groups:[{group:'Research',tasks:[{id:'T002',name:'Sample task',description:'A concrete goal',deliverable:'A concrete deliverable'}]}],runs:[{task_id:'T002',note:'Reference preparation is running'}]};
  context.renderTasks(overview,[{id:'T002',title:'Sample task',status:'196/320'}]);
  const short=nodes.find(n=>n.className==='tt-text');assert.equal(short.textContent,'196/320 · 暂停');
- assert.deepEqual(texts,['A concrete goal','A concrete deliverable','Reference preparation is running']);
+ assert.deepEqual(nodes.filter(n=>n.className==='task-detail').map(n=>n.children[1].textContent),['A concrete goal','A concrete deliverable','Reference preparation is running']);
  assert.deepEqual(nodes.filter(n=>n.className==='task-detail-label').map(n=>n.textContent),['目标：','交付：','现在：']);
  const bar=nodes.find(n=>n.className==='tt-bar');assert.equal(bar.attributes['aria-hidden'],'true');assert.equal(bar.children[0].style.width,'61.3%');
  const row=nodes.find(n=>n.dataset.key==='task-title-T002');assert.equal(row.tagName,'details');assert.ok(row.querySelector('summary'));row.open=true;row.handlers.toggle();
@@ -132,8 +134,8 @@ test('task DOM shows goal, deliverable and one current line while preserving exp
 test('three-line details omit duplicate progress and keep generic metadata',()=>{
  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
  const html=fs.readFileSync(path.join(__dirname,'../board/index.html'),'utf8');
- const code=html.slice(html.indexOf('function taskDetailRows('),html.indexOf('function taskEntries('));
- const context={EtaView:{task:()=> '12/60'},CODE:/T\d+/g};vm.runInNewContext(code,context);
+ const code=html.slice(html.indexOf('const CODE ='),html.indexOf('function taskNames('))+html.slice(html.indexOf('function taskDetailRows('),html.indexOf('function taskEntries('));
+ const context={EtaView:{task:()=> '12/60'}};vm.runInNewContext(code,context);
  const meta={description:'Goal',deliverable:'Deliverable'};
  const rows=context.taskDetailRows({id:'T002',status:'12/60 · 约06:14'},meta,{runs:[{task_id:'T002',note:'12/60 · 约06:14'}]});
  assert.deepEqual(Array.from(rows,row=>row.label),['目标','交付']);
@@ -145,9 +147,9 @@ test('three-line details omit duplicate progress and keep generic metadata',()=>
 test('blocked task rows show a compact first-sentence reason',()=>{
  const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
  const html=fs.readFileSync(path.join(__dirname,'../board/index.html'),'utf8');
- const context={EtaView:eta,CODE:/T\d+/g};
+ const context={EtaView:eta,BoardIdentity:{team:['Claude','GPT','Gemini']}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../board/lifecycle-view.js'),'utf8'),context);
- vm.runInNewContext(html.slice(html.indexOf('function taskState('),html.indexOf('function renderTasks(')),context);
+ vm.runInNewContext(html.slice(html.indexOf('const CODE ='),html.indexOf('function taskNames('))+html.slice(html.indexOf('function taskState('),html.indexOf('function renderTasks(')),context);
  const entry=status=>context.taskEntries({},[{id:'T002',title:'Sample task',status}])[0];
  for(const separator of ['；',';', '，',',','。'])
   assert.equal(entry('卡住：等待 Claude 选图'+separator+'完整细节保留').timing,'等Claude 选图');

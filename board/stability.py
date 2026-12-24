@@ -7,8 +7,8 @@ import re
 import shutil
 import uuid
 
-from . import storage
-from .lifecycle import ROLES, data_file, moment
+from . import roster, storage
+from .lifecycle import data_file, desk, moment
 
 DEFAULTS = dict(lead_reply_hours=2.5, executor_reply_minutes=45,
                 collaboration_reply_hours=2.5, disk_min_free_gib=20, mood_max_age_hours=12)
@@ -69,10 +69,10 @@ def disk_summary():
 
 
 def daily_greeting(root, who, *, now=None):
-    """The executor's first status of the local day posts one retry-safe greeting."""
-    if who != 'GPT':
-        return None
+    """The executor's first status of the local day posts one retry-safe greeting, when both keep a patrol."""
     root = Path(root).resolve()
+    if who != 'GPT' or desk(root, storage.read(data_file(root, 'overview.json'), {})) != ['Claude', 'GPT']:
+        return None
     at = (moment(now) or datetime.now().astimezone()).astimezone()
     key = f'executor-greeting-{at:%Y-%m-%d}'
     path = data_file(root, 'attachments/discussion/web-main.jsonl')
@@ -88,26 +88,10 @@ def daily_greeting(root, who, *, now=None):
         return row
 
 
-def mood_names(root, who):
-    if who not in ROLES:
-        raise ValueError('Choose Claude or GPT')
-    names = set()
-    art = Path(__file__).resolve().parent / 'art'
-    prefix = who.lower() + '-'
-    for path in art.glob(prefix + '*'):
-        if path.suffix in {'.png', '.svg'} and path.is_file():
-            names.add(path.stem[len(prefix):])
-    folder = data_file(root, 'attachments/generated/' + who)
-    for path in folder.glob('*'):
-        if path.suffix in {'.png', '.svg'} and path.stem != 'avatar' and re.fullmatch(r'[a-z][a-z0-9-]*', path.stem):
-            if data_file(root, path.relative_to(root)).is_file() and path.stat().st_size:
-                names.add(path.stem)
-    return sorted(names)
-
-
 def set_mood(root, who, mood, note='', *, now=None):
     root = Path(root).resolve()
-    names = mood_names(root, who)
+    from . import moods
+    names = moods.names(root, who)
     if mood not in names:
         raise ValueError('Choose an existing ' + who + ' expression: ' + ', '.join(names))
     if not isinstance(note, str) or len(note) > 200 or any(c in note for c in '\r\n'):
@@ -134,7 +118,8 @@ def issues(root, at, overview, *, owner=None):
     except ValueError as error:
         add('GPT', 'stability_config', str(error), 'Set positive stability thresholds in project.json')
         config = DEFAULTS
-    limits = {'Claude': config['lead_reply_hours'] * 3600, 'GPT': config['executor_reply_minutes'] * 60}
+    here, patrolling = roster.working(root), desk(root, overview)
+    limits = {who: config['executor_reply_minutes'] * 60 if who == 'GPT' else config['lead_reply_hours'] * 3600 for who in here}
     # Resolve every read within the existing project boundary before loading it.
     for relative in ('attachments/discussion/web-main.jsonl', 'attachments/discussion/web-study.jsonl',
                      'attachments/discussion/web-library.jsonl', 'attachments/discussion/message-tombstones.jsonl'):
@@ -142,7 +127,7 @@ def issues(root, at, overview, *, owner=None):
     room = [r for r in project.all_posts(root) if not r.get('deleted') and r.get('channel', 'main') != 'library']
     reacted = {(actor, mid) for mid, actor, _ in reaction_state(storage.lines(data_file(root, 'attachments/discussion/reactions.jsonl')))}
     from .agent_tools import enough_messages
-    acknowledged = {who: enough_messages(root, who) for who in ROLES}
+    acknowledged = {who: enough_messages(root, who) for who in here}
     replied = {(r.get('author'), r.get('parent_id')) for r in room
                if r.get('parent_id') and moment(r.get('created_at')) and moment(r['created_at']) <= at}
     for row in room:
@@ -150,18 +135,18 @@ def issues(root, at, overview, *, owner=None):
         if stamp is None or stamp > at:
             continue
         age, mid = (at - stamp).total_seconds(), row['id']
-        if row.get('author') == 'owner':
-            mention = re.match(r'^\s*@(Claude|GPT)(?=$|[^A-Za-z0-9_])', row.get('body') or '')
-            targets = (mention[1],) if mention else ROLES
+        if row.get('author') == 'owner' and not row.get('sticker'):
+            mention = re.match(r'^\s*@(Claude|GPT|Gemini)(?=$|[^A-Za-z0-9_])', row.get('body') or '')
+            targets = [mention[1]] if mention and mention[1] in here else patrolling or here[:1]
             for who in targets:
                 if age > limits[who] and mid not in acknowledged[who] and (who, mid) not in replied:
                     add(who, 'owner_reply_overdue', f'Owner discussion message {mid} awaits {who}', 'Reply with say --reply or explicitly choose react --enough')
-        if (row.get('author') == 'GPT' and str(row.get('client_id', '')).startswith('executor-greeting-')
+        if (row.get('author') == 'GPT' and str(row.get('client_id', '')).startswith('executor-greeting-') and 'Claude' in patrolling
                 and limits['Claude'] < age <= 24*3600
                 and ('Claude', mid) not in reacted and ('Claude', mid) not in replied):
             add('Claude', 'greeting_reply_overdue', f'Executor daily greeting {mid} awaits a reply', 'Reply with say --reply or react')
     created = moment(storage.read(data_file(root, 'project.json'), {}).get('created_at'))
-    for who in ROLES:
+    for who in here:
         # An assistant's status reads only its own private conversation.
         if owner is not None and owner != who:
             continue
@@ -176,7 +161,7 @@ def issues(root, at, overview, *, owner=None):
                 add(who, 'private_reply_overdue', 'Owner private message awaits ' + who, 'Read dm and answer with dm --reply')
         mood = overview.get(who.lower() + '_mood', {})
         registered = moment(mood.get('at')) or created
-        if registered and (at - registered).total_seconds() > config['mood_max_age_hours'] * 3600:
+        if who in patrolling and registered and (at - registered).total_seconds() > config['mood_max_age_hours'] * 3600:
             add(who, 'mood_stale', f"{who} mood registration is over {config['mood_max_age_hours']:g} hours old", 'Use mood to refresh an existing expression')
     for row in exchange.open_questions(root, now=at).values():
         if (at - row['at']).total_seconds() > config['collaboration_reply_hours'] * 3600:

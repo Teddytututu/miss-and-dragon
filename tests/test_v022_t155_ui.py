@@ -17,6 +17,6 @@ class CollectionRetirement(unittest.TestCase):
         source=(ROOT/'board/discussion.js').read_text(encoding='utf-8')
         self.assertIn('RoomExtras.discussionItems(data.items)',source)
         self.assertIn('RoomExtras.fileLink(file)',source)
-        self.assertIn('html.theme-pink #nav .brand{flex-direction:row', (ROOT/'board/index.html').read_text(encoding='utf-8'))
+        self.assertIn('html.theme-pink #nav .brand{flex-direction:row', (ROOT/'board/board.css').read_text(encoding='utf-8'))
 
 if __name__=='__main__':unittest.main()

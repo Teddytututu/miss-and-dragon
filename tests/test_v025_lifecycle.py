@@ -42,7 +42,7 @@ class Lifecycle(unittest.TestCase):
         self.move('start', status='0/2 · 估不了：fixture setup')
         self.move('block', wait='waiting for researcher to review inputs')
         self.move('deliver', evidence=self.evidence())
-        with self.assertRaisesRegex(ValueError, 'research lead'):
+        with self.assertRaisesRegex(ValueError, 'Someone else reviews this task: GPT delivered it'):
             self.move('accept', summary='Ready')
         self.move('accept', 'Claude', summary='Two cases ready', node_summary='Comparison ready', owner_step='none')
         self.assertNotIn('| T001 |', (self.root / 'board.md').read_text('utf-8'))

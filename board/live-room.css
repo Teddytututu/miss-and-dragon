@@ -1,0 +1,143 @@
+#msgs .live-message .room-bubble{min-width:min(280px,60vw)}
+.live-body{display:grid;gap:6px;min-width:0}
+.live-step-wrap{min-width:0}
+#msgs .live-step{
+  display:flex;gap:8px;align-items:baseline;width:100%;min-width:0;min-height:0;padding:2px 0 2px 10px;border:0;border-left:2px solid var(--line);border-radius:0;background:none;box-shadow:none;
+  color:var(--muted);font:12px/1.7 var(--body-font);text-align:left;transform:none;}
+#msgs button.live-step:hover{color:var(--room-accent);border-left-color:var(--room-accent)}
+.live-step-name{flex:none}
+.live-step-detail{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,monospace}
+button.live-step::after{content:"›";flex:none;margin-left:auto;padding-right:4px;transition:transform .2s var(--ease)}
+button.live-step[aria-expanded="true"]::after{transform:rotate(90deg)}
+#msgs .live-step.is-running{border-left-color:var(--room-accent);color:var(--room-accent)}
+#msgs .live-step.is-failed{border-left-color:var(--red)}
+.live-detail{display:grid;gap:6px;margin:4px 0 4px 12px;color:var(--muted);font-size:12px}
+.live-detail pre{max-height:260px;margin:0;padding:8px 10px;overflow:auto;border-radius:8px;background:var(--room-bg);color:var(--ink);font:12px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.live-diff .is-add{background:color-mix(in srgb,var(--green,#2e8b57) 18%,transparent)}
+.live-diff .is-cut{background:color-mix(in srgb,var(--red,#c0392b) 15%,transparent)}
+.live-diff .is-at{color:var(--muted)}
+.live-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;color:var(--muted);font-size:12px}
+.live-message.is-failed .live-now{color:var(--red);overflow-wrap:anywhere}
+.live-message:not(.is-failed) .live-now::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--room-accent);animation:live-breathe 1.4s ease-in-out infinite}
+#msgs :is(.live-stop,.live-ask button){min-height:28px;padding:2px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--room-accent);font-size:12px}
+#msgs .live-message [hidden],.live-record [hidden]{display:none}
+.live-ask{display:grid;gap:8px;margin-top:8px;padding:10px 12px;border:1px solid var(--room-accent);border-radius:12px;font-size:13px}
+.live-ask code{overflow-wrap:anywhere;font-size:12px}
+.live-ask-row{display:flex;gap:8px}
+#msgs .live-ask button.live-yes{border-color:var(--room-accent);background:var(--room-accent);color:var(--room-on-accent,#fff)}
+.live-record{margin-top:10px;color:var(--muted);font-size:12px}
+.live-record-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+#msgs .live-record-line button{min-height:0;padding:0;border:0;background:none;box-shadow:none;color:var(--muted);font:12px/1.8 var(--body-font);transform:none}
+#msgs .live-record-line button:hover{color:var(--room-accent)}
+.live-more::after{content:" ›";display:inline-block}
+.live-record .live-body{margin-top:6px}
+#msgs .room-header .room-heading{display:flex;flex-direction:row;align-items:center;gap:14px}
+#msgs .room-heading strong{flex:none}
+#room-roster{display:flex;gap:10px;padding:4px}
+#msgs .roster-face{position:relative;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:var(--card);box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--line);overflow:visible;transform:none}
+html[lang] body #msgs .roster-face .mood-avatar-face{display:block!important;border-radius:50%}
+#msgs .roster-face[data-state="here"]{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px color-mix(in srgb,var(--room-accent) 45%,transparent)}
+#msgs .roster-face[data-state="away"]{opacity:.55}
+#msgs .roster-face:is([data-state="busy"],[data-state="ask"]){box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--room-accent)}
+#msgs .roster-face[data-state="busy"]{animation:live-breathe 1.6s ease-in-out infinite}
+#msgs .roster-face[data-state="ask"]::after{content:"!";position:absolute;right:-5px;top:-5px;width:16px;height:16px;border-radius:50%;background:var(--room-accent);color:var(--room-on-accent,#fff);font:700 11px/16px var(--body-font);text-align:center}
+html:not(#_)[lang] body{
+  .person-card{
+    --tint:var(--room-accent,var(--blue));box-sizing:border-box;position:fixed;inset:auto;width:320px;max-height:min(640px,calc(100dvh - 24px));margin:0;padding:0;overflow:auto;scrollbar-width:thin;
+    border:0;border-radius:20px;background:var(--card,#fff);color:var(--ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--tint) 22%,transparent),0 18px 48px rgba(40,24,48,.22);
+    font:14px/1.6 var(--body-font);}
+  .person-card:focus{outline:none}
+  .person-card[data-person="claude"]{--tint:#d9682b}
+  .person-card[data-person="gpt"]{--tint:#8a6fd1}
+  .person-card[data-person="gemini"]{--tint:#6d5bd0}
+  .person-card[data-person="owner"]{--tint:#2f6fd0}
+  .person-cover{height:112px;background:color-mix(in srgb,var(--tint) 22%,var(--card,#fff)) center/cover;-webkit-mask:linear-gradient(#000 60%,transparent);mask:linear-gradient(#000 60%,transparent)}
+  .person-card[data-person="claude"] .person-cover{background-image:url(/room-art/cover-claude.webp)}
+  .person-card[data-person="gpt"] .person-cover{background-image:url(/room-art/cover-gpt.webp)}
+  .person-card[data-person="gemini"] .person-cover{background-image:url(/room-art/cover-gemini.webp)}
+  .person-card[data-person="owner"] .person-cover{background-image:url(/room-art/cover-owner.webp)}
+  .person-face{position:relative;width:148px;height:148px;margin:-88px auto 0;overflow:hidden}
+  .person-face>img{width:100%;height:100%;object-fit:contain}
+  .person-body{display:grid;gap:10px;padding:0 20px 18px}
+  .person-card h2{justify-content:center;margin:0;font:600 19px/1.4 var(--body-font);text-align:center;letter-spacing:0}
+  .person-card :is(h2,h3)::before,.person-card :is(h2,h3)::after{content:none}
+  .person-card h3{margin:0;color:var(--muted);font:600 12px/1.6 var(--body-font)}
+  .person-status{margin:-8px 0 0;color:var(--muted);font-size:12px;text-align:center}
+  .person-status:empty,.person-note:empty{display:none}
+  .person-note{margin:0;color:var(--red);font-size:12px}
+  .person-hint{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
+  .person-card button{min-height:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer;transform:none}
+  .person-card :is(button,input):focus-visible{outline:2px solid var(--tint);outline-offset:2px}
+  .person-card .person-close{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;border-radius:50%;background:color-mix(in srgb,var(--card,#fff) 80%,transparent);color:var(--ink);font-size:18px;line-height:28px}
+  .person-actions{display:flex;gap:8px}
+  .person-card .person-actions button{flex:1;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--tint) 12%,var(--card,#fff));font-weight:600}
+  .person-card .person-actions .person-main{background:var(--tint);color:#fff}
+  .person-models{display:flex;flex-wrap:wrap;gap:6px}
+  .person-card .person-models button{padding:3px 11px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line);font-size:12px}
+  .person-card .person-models button[aria-pressed="true"]{box-shadow:inset 0 0 0 1.5px var(--tint);color:var(--tint);font-weight:600}
+  .person-row{display:flex;align-items:center;justify-content:space-between}
+  .person-card .person-link{padding:0;color:var(--tint);font-size:12px}
+  .person-talks{display:grid;gap:2px;margin:-4px -8px 0}
+  .person-talks p{margin:0;padding:0 8px;color:var(--muted);font-size:12px}
+  .person-card .person-talks button{display:flex;align-items:baseline;gap:10px;min-width:0;padding:5px 8px;border-radius:8px;text-align:left}
+  .person-talks span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .person-talks small{flex:none;color:var(--muted);font-size:11px}
+  .person-card .person-talks button:is(:hover,[aria-pressed="true"]){background:color-mix(in srgb,var(--tint) 9%,transparent)}
+  .person-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--line);cursor:pointer}
+  .person-switch input{appearance:none;flex:none;width:36px;height:20px;margin:0;border-radius:999px;background:var(--line);cursor:pointer;transition:background .2s}
+  .person-switch input::before{content:"";display:block;width:16px;height:16px;margin:2px;border-radius:50%;background:#fff;transition:transform .2s}
+  .person-switch input:checked{background:var(--tint)!important}
+  .person-switch input:checked::before{transform:translateX(16px)}
+  .person-moods{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .person-card .person-moods button{aspect-ratio:1;padding:2px;border-radius:12px}
+  .person-card .person-moods button:hover{background:color-mix(in srgb,var(--tint) 10%,transparent)}
+  .person-card .person-moods button[aria-pressed="true"]{background:color-mix(in srgb,var(--tint) 14%,transparent);box-shadow:inset 0 0 0 1.5px var(--tint)}
+  @media (max-width:600px){
+    .person-card{inset:auto 0 0;width:100%;max-width:none;max-height:86dvh;border-radius:22px 22px 0 0}
+    .person-card .person-close{width:40px;height:40px;line-height:40px}
+    .person-card :is(.person-models button,.person-talks button,.person-link){min-height:40px}
+  }
+}
+html.theme-pink #msgs .room-message:last-of-type .room-bubble::after{content:none}
+#room-threads{isolation:isolate}
+@media (hover:hover){
+  /* The row of buttons lies over the top edge of the next message: 22px high, and in front while the pointer is there. */
+  #msgs .room-foot:not(:has(.room-reaction)){height:22px;margin-bottom:-14px;opacity:0;transition:opacity .15s}
+  #msgs .room-foot :is(.room-reaction-add,.room-actions-button){min-height:22px;padding-block:0}
+  #msgs .room-message:is(:hover,:focus-within){z-index:4}
+  #msgs :is(.room-message:hover,.room-message:focus-within)>.room-message-content>.room-foot,#msgs .room-foot:has([aria-expanded="true"]){opacity:1}
+}
+html body #private-chat .room-private-heading{gap:10px;padding:10px 14px}
+html body #private-chat .private-peers{display:flex;gap:10px;margin:0 0 0 auto;padding:0}
+html[lang] body #msgs #private-chat .private-peers button.roster-face{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;opacity:.5;text-decoration:none;color:transparent}
+html[lang] body #msgs #private-chat .private-peers button.roster-face[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--room-accent)}
+html body #private-chat .social-refresh{display:none}
+#msgs #private-chat .social-card{border:0;outline:0;background:transparent}
+html body #private-chat .social-empty{display:grid;justify-items:center;gap:8px;margin:auto}
+html body #private-chat .social-empty::before,.room-empty::before{content:"";width:132px;height:132px;background:center/contain no-repeat url(/room-art/empty-private.webp)}
+.room-empty::before{display:block;margin:0 auto 8px;background-image:url(/room-art/empty-room.webp)}
+#msgs .private-message .room-body p{margin:0 0 .6em}
+#msgs .private-message .room-body>:last-child{margin-bottom:0}
+@keyframes live-breathe{
+  0%,100%{opacity:.45}
+  50%{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){
+  #msgs .roster-face,.live-now::before{animation:none!important}
+}
+@media (max-width:600px){
+  #msgs :is(.live-stop,.live-ask button){min-height:40px}
+  #room-roster{gap:8px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .person-card:popover-open{animation:person-in .22s var(--ease,ease-out)}
+  @keyframes person-in{
+    from{opacity:0;transform:translateY(8px) scale(.98)}
+  }
+}
+html.night body #msgs{--room-bg:var(--n-s3);--room-border:var(--n-line);--room-accent:var(--n-main);--room-on-accent:var(--n-bg)}
+html.night body #msgs .room-latest{background:var(--n-s3)!important;color:var(--n-ink)!important}
+html.night.night body #private-chat .private-message .room-bubble{background:var(--n-s2)!important;border-color:var(--n-line)!important}
+html.night.night body #private-chat .private-message.mine .room-bubble{background:var(--n-s3)!important}
+html.night body .person-card{--tint-ink:color-mix(in srgb,var(--tint) 55%,#fff)}
+html.night:not(#_) body .person-card :is(.person-link,.person-models button[aria-pressed="true"]){color:var(--tint-ink)}

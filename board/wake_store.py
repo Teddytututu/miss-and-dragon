@@ -264,7 +264,7 @@ def parse_exchange_notes(root: os.PathLike[str] | str) -> List[Dict[str, Any]]:
 def _default_oss_loaders(root: Path) -> Tuple[Callable[[], List[Path]], Callable[[], List[Dict[str, Any]]]]:
     from . import project
     from .message_controls import marker_path
-    from .wake_targets import targets
+    from .wake_targets import woken
 
     base = Path(root)
     alarm_path = base / "attachments" / "night-watch" / "alarms.jsonl"
@@ -296,7 +296,7 @@ def _default_oss_loaders(root: Path) -> Tuple[Callable[[], List[Path]], Callable
                 continue
             parent = by_id.get(str(post.get("parent_id") or ""))
             parent_author = str(parent.get("author") or "") if isinstance(parent, dict) else None
-            to_roles = sorted(targets(author, body, parent_author))
+            to_roles = sorted(woken(post, parent_author))
             events.append({
                 "source_key": f"msg:{pid}",
                 "kind": "message",

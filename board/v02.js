@@ -4,8 +4,8 @@
  const json=async(url,body)=>{const r=await fetch(url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const v=await r.json();if(!r.ok)throw new Error(v.error || '请稍后重试');return v;};
  const tiers=[['plenty','充足'],['normal','一般'],['tight','紧张'],['low','见底']];
  function quota(s){
-  const wrap=$('#quota-body');wrap.replaceChildren();
-  for(const name of ['Claude','GPT']){const a=s.agents[name],box=node('article',null,'quota-agent'),head=node('div',null,'quota-head');
+  const wrap=$('#quota-body'),names=['Claude','GPT'].filter(BoardIdentity.here);wrap.replaceChildren();$('#quota-fold').hidden=!names.length;
+  for(const name of names){const a=s.agents[name],box=node('article',null,'quota-agent'),head=node('div',null,'quota-head');
    const q=a.quota||{status:a.reported_at?'reported-estimate':'unreported'},pending=q.status==='unreported',percent=Math.round(a.remaining*100)+'%';
    const captions={'native':'原生观测 · '+percent,'manual-estimate':'手动估计 · 约'+percent,'configured-estimate':'档位估计 · 约'+percent,'reported-estimate':'上报估计 · 约'+percent,'conservative-bound':'保守上界 · '+percent,'restriction':'原生限制','unreported':'待上报'};
    head.append(node('strong',name),node('span',captions[q.status]||'待上报'));box.append(head);

@@ -54,7 +54,6 @@ class BootstrapBoundaries(unittest.TestCase):
         self.assertEqual(result['night_watch']['status'], 'registered')
         self.assertFalse(result['emotes']['decision_required'])
         self.assertIn('--download-emotes', text)
-        self.assertIn('--unicode-emotes', text)
         self.assertIn('Unicode', text)
 
     def test_first_run_utf8_preserves_chinese_prompt(self):

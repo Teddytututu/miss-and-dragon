@@ -12,7 +12,7 @@ from http.cookies import SimpleCookie, CookieError
 from pathlib import Path
 
 LOCK = threading.RLock()
-RESERVED = {'claude', 'gpt'}
+RESERVED = {'claude', 'gpt', 'gemini'}
 COOKIE = 'board_session'
 LIFETIME = 400 * 86400
 RENEW_BELOW = 300 * 86400
@@ -76,7 +76,7 @@ def validate(cfg):
         human_id(uid)
         if row.get('id') != uid or not isinstance(row.get('display_name'), str) or not 1 <= len(row['display_name']) <= 40:
             raise Rejected('账户资料需要修复。', 503)
-        if row['display_name'].strip().casefold() in RESERVED or row['display_name'].strip() in {'Claude', 'GPT'}:
+        if row['display_name'].strip().casefold() in RESERVED:
             raise Rejected('显示名属于保留身份。', 400)
         if not isinstance(row.get('session_version'), int) or row['session_version'] < 0:
             raise Rejected('账户资料需要修复。', 503)

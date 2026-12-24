@@ -1,7 +1,8 @@
 /* Requirement boundaries use production logic, with isolated state and no network. */
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../board/index.html'),'utf8');
-function block(first,next){const start=source.indexOf(first),end=source.indexOf(next,start+first.length);assert.ok(start>=0&&end>start);return source.slice(start,end);}
+const settingsSource=fs.readFileSync(path.join(__dirname,'../board/settings.js'),'utf8');
+function block(first,next,text=source){const start=text.indexOf(first),end=text.indexOf(next,start+first.length);assert.ok(start>=0&&end>start);return text.slice(start,end);}
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function filters(){const c={treeIsApproved:l=>!!l&&l.approved===true&&!l.draft,treeIsUnread:n=>n.unread===true};vm.createContext(c);vm.runInContext(block('function treeFilterState(', 'function renderTree('),c);return c.treeFilterState;}
 function board(count=26){const tree=Array.from({length:count},(_,i)=>({title:'主题 '+i,reports:['report-'+i],unread:i%2===0}));const links=tree.map((node,i)=>({path:'report-'+i,title:'正式报告 '+i,approved:true,draft:false}));return {tree,links};}
@@ -45,7 +46,7 @@ function settings(initial={}){
  const store=new Map([['board-settings-v1',JSON.stringify(initial)]]),calls=[];
  const c={preferences:{get:k=>store.get(k),set:(k,v)=>store.set(k,v)},AbortSignal,
   fetch:(url,options)=>new Promise(resolve=>calls.push({url,options,resolve}))};
- vm.createContext(c);vm.runInContext(block('const BoardSettings = (() => {','window.BoardSettings = BoardSettings;')+'\nthis.api=BoardSettings;',c);
+ vm.createContext(c);vm.runInContext(block('const BoardSettings = (() => {','window.BoardSettings = BoardSettings;',settingsSource)+'\nthis.api=BoardSettings;',c);
  const reply=(i,hours,ok=true)=>calls[i].resolve({ok,json:async()=>ok?{settings:{gpuRunwayAlertHours:hours}}:{error:'保存失败'}});
  return {api:c.api,calls,store,reply};
 }
@@ -119,7 +120,8 @@ function treeDOM(){
  }
  const body=new Element('body'),tree=new Element('section');tree.id='tree-body';body.append(tree);
  document={body,activeElement:null,createDocumentFragment:()=>new Element('fragment'),createElement:tag=>new Element(tag),createTextNode:value=>String(value),addEventListener(){},querySelectorAll(selector){if(selector.startsWith('#tree-body '))return tree.querySelectorAll(selector.slice(11));return body.querySelectorAll(selector);},querySelector(selector){return this.querySelectorAll(selector)[0]||null;}};
- const c={document,$:selector=>document.querySelector(selector),localStorage:{getItem(){return null},setItem(){}},collapsed:new Map(),BOARD:{tasks:[]},ST:{doing:['进行中']},selKey:null,showDetail(){},el:(tag,cls,text)=>{const e=new Element(tag);e.className=cls||'';e.textContent=text;return e;}};
+ const el=(tag,cls,text)=>{const e=new Element(tag);e.className=cls||'';e.textContent=text;return e;};
+ const c={document,$:selector=>document.querySelector(selector),localStorage:{getItem(){return null},setItem(){}},collapsed:new Map(),BOARD:{tasks:[]},ST:{doing:['进行中']},selKey:null,showDetail(){},el,own:el,reportName:link=>link.title,reportURL:link=>'/report/'+link.path};
  vm.createContext(c);vm.runInContext(block('let TREE_O = null;','function taskState(')+'\nthis.render=renderTree;',c);
  return {document,tree,render:c.render};
 }

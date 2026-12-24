@@ -7,6 +7,7 @@ from check_eol import check_eol
 
 def main():
     if check_eol(ROOT):return 1
+    os.environ['MISS_DRAGON_REAL_CLI']='0'      # No test ever starts a real assistant.
     env=ROOT/'.venv';python=env/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
     if python.exists() and Path(sys.prefix).resolve()!=env.resolve():
         return subprocess.run([str(python),'-B',str(Path(__file__).resolve())],cwd=ROOT).returncode

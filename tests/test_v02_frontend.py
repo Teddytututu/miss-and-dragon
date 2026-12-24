@@ -20,7 +20,7 @@ assert.equal(m.choose({},[],at),'thinking');''')
     def test_reply_to_legacy_study_message_keeps_the_main_composer(self):
         self.run_js(r'''const vm=require('vm'),fs=require('fs'),assert=require('assert');let saved=0,composed=0,focused=0;
 const source=fs.readFileSync('board/discussion.js','utf8');
-const context={draft:{body:'Keep this draft',client_id:'old'},BoardIdentity:{channel:'main',setChannel:()=>{throw Error('Unified replies stay in main');}},save:()=>saved++,composer:()=>composed++,$:()=>({focus:()=>focused++})};
+const context={draft:{body:'Keep this draft',client_id:'old'},RoomExtras:{readOnly:()=>false},BoardIdentity:{channel:'main',setChannel:()=>{throw Error('Unified replies stay in main');}},save:()=>saved++,composer:()=>composed++,$:()=>({focus:()=>focused++})};
 vm.runInNewContext(source.match(/  function reply\(item\) \{[\s\S]*?\n  \}/)[0]+'\nreply({id:"legacy-study",channel:"study"});',context);
 assert.equal(context.draft.body,'Keep this draft');assert.equal(context.draft.parent_id,'legacy-study');assert.equal(context.draft.client_id,null);assert.equal(context.BoardIdentity.channel,'main');
 assert.equal(saved,1);assert.equal(composed,1);assert.equal(focused,1);''')

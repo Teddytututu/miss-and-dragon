@@ -9,7 +9,7 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 function harness() {
   const requests = [], events = [], timers = new Map();
   let serial = 0, renders = 0;
-  const h = { document: { hidden: false },
+  const h = { document: { hidden: false }, status: { hidden: true, textContent: '' },
     next: async () => ({ ok: true, status: 200, json: async () => ({ revision: 'one', overview: {}, tasks: [], discussion: { items: [] } }) }) };
   const context = {
     document: h.document, BoardIdentity: { channel: 'main' }, AbortController,
@@ -17,8 +17,9 @@ function harness() {
     fetch(url, options) { requests.push({ url, options }); return h.next(options); },
     console: { warn() {} }, window: { dispatchEvent(event) { events.push(event); } },
     CustomEvent: class { constructor(type, data) { this.type = type; this.detail = data.detail; } },
-    taskNames() { return {}; }, BOARD: {}, DiscussionRoom: { update() {} },
-    renderTodo() { renders++; }, renderPlan() {}, renderProgress() {}, renderTree() {}, renderTasks() {}, renderFiles() {}
+    taskNames() { return {}; }, BOARD: {}, DiscussionRoom: { update() {} }, $: () => h.status,
+    renderTodo() { renders++; }, renderPlan() {}, renderProgress() {}, renderTree() {}, renderTasks() {}, renderFiles() {},
+    renderPatrols() {}, renderPermissionHolds() {}
   };
   vm.runInNewContext(source + '\nthis.refresh = load; this.revision = () => lastRev;', context);
   return Object.assign(h, { context, requests, events, timers, refresh: context.refresh, renders: () => renders });
@@ -56,8 +57,10 @@ test('HTTP failure preserves good data and the next refresh can recover', async 
   const h = harness(); await h.refresh();
   h.next = async () => ({ status: 503, ok: false }); await h.refresh();
   assert.equal(h.renders(), 1); assert.equal(h.context.revision(), 'one');
-  h.next = async () => ({ status: 200, ok: true, json: async () => ({ revision: 'two', overview: {} }) });
+  assert.equal(h.status.hidden, false); assert.match(h.status.textContent, /正在重试/);
+  h.next = async () => ({ status: 200, ok: true, json: async () => ({ revision: 'two', overview: { todo: [{ what: 'New' }] } }) });
   await h.refresh(); assert.equal(h.renders(), 2); assert.equal(h.context.revision(), 'two');
+  assert.equal(h.status.hidden, true);
 });
 
 test('stalled fetch aborts and releases the request slot', async () => {
@@ -69,9 +72,14 @@ test('stalled fetch aborts and releases the request slot', async () => {
   h.next = async () => ({ status: 204 }); await h.refresh(); assert.equal(h.requests.length, 2);
 });
 
-test('message sending requests one shared board update without unused board fetch', () => {
+test('a panel is drawn again only when what it shows has changed', async () => {
+  const h = harness(); await h.refresh();
+  h.next = async () => ({ status: 200, ok: true, json: async () => ({ revision: 'two', overview: { progress_lines: [{ title: 'New line' }] } }) });
+  await h.refresh(); assert.equal(h.context.revision(), 'two'); assert.equal(h.renders(), 1);
+});
+
+test('sending a message never fetches the whole board', () => {
   const discussion = fs.readFileSync('board/discussion.js', 'utf8');
-  assert.match(discussion, /dispatchEvent\(new CustomEvent\('boardrefresh'\)\)/);
-  assert.doesNotMatch(discussion, /const board = await/);
+  assert.doesNotMatch(discussion, /\/api\/board|boardrefresh/);
   assert.match(html, /addEventListener\('boardrefresh'/);
 });

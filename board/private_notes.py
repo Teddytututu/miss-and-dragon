@@ -12,13 +12,13 @@ from pathlib import Path
 
 from . import storage
 
-PEERS = ('GPT', 'Claude')
+PEERS = ('GPT', 'Claude', 'Gemini')
 PAGE_SIZE = 100
 
 
 def authorize(actor, peer):
     if peer not in PEERS:
-        raise ValueError('Choose GPT or Claude')
+        raise ValueError('Choose GPT, Claude or Gemini')
     if actor not in ('owner', peer):
         raise PermissionError('Choose your own private conversation')
 
@@ -42,7 +42,8 @@ def records(path):
 
 
 def public(row):
-    return {key: row[key] for key in ('id', 'author', 'peer', 'body', 'created_at', 'images')}
+    shown = {key: row[key] for key in ('id', 'author', 'peer', 'body', 'created_at', 'images')}
+    return shown | (dict(live=row['live']) if isinstance(row.get('live'), dict) else {})
 
 
 def history(root, actor, peer, before=None):
@@ -58,7 +59,7 @@ def history(root, actor, peer, before=None):
                 revision=hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest())
 
 
-def publish(root, actor, peer, payload):
+def publish(root, actor, peer, payload, made=None):
     authorize(actor, peer)
     if not isinstance(payload, dict) or set(payload) - {'body', 'client_id', 'images'}:
         raise ValueError('Choose the private conversation message format')
@@ -95,7 +96,19 @@ def publish(root, actor, peer, payload):
                    created_at=datetime.now().astimezone().isoformat(), images=names,
                    client_id=client, request_digest=digest)
         storage.append(path, row)
+        if made is not None:      # Only a new message starts an assistant; a retry gets the saved one back.
+            made.append(row)
         return public(row)
+
+
+def append_live(root, peer, body, live):
+    """An answer this assistant wrote in the private conversation from the board itself."""
+    authorize(peer, peer)
+    row = dict(id=uuid.uuid4().hex, author=peer, peer=peer, body=body, images=[], live=live,
+               created_at=datetime.now().astimezone().isoformat(), client_id=uuid.uuid4().hex, request_digest='')
+    with storage.locked(root):
+        storage.append(ledger(root, peer), row)
+    return row
 
 
 def image(root, actor, peer, name):
@@ -111,7 +124,7 @@ def image(root, actor, peer, name):
     return path
 
 
-def dispatch(handler, root, route, query):
+def dispatch(handler, root, route, query, submit=None):
     if route not in ('/api/private', '/api/private/image'):
         return False
     # Match the existing single-user browser contract on reads as well as writes.
@@ -136,7 +149,11 @@ def dispatch(handler, root, route, query):
     elif handler.command == 'POST':
         if 'before' in query:
             raise ValueError('Use the current conversation to send')
-        handler.respond(201, dict(post=publish(root, 'owner', peer, handler.body(68 * 1024**2))))
+        made = []
+        post = publish(root, 'owner', peer, handler.body(68 * 1024**2), made)
+        if submit and made:
+            submit(peer, made[0])
+        handler.respond(201, dict(post=post))
     else:
         handler.respond(200, history(root, 'owner', peer, query.get('before', [None])[0]))
     return True

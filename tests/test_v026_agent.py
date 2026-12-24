@@ -1,16 +1,21 @@
 """One agent entry point: identity, JSON output, lifecycle wrapping and the owner-facing board edits."""
 from pathlib import Path
 import json
+import re
+import shlex
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 
-from board import storage, project
-from board.lifecycle import check, declared_eta, TAIPEI
+from board import lifecycle, storage, project
+from board.lifecycle import check, declared_eta
 from board.writing import validate_message
 
 ROOT = Path(__file__).resolve().parents[1]
+EIGHT = timezone(timedelta(hours=8))
 
 
 class AgentCommand(unittest.TestCase):
@@ -33,6 +38,26 @@ class AgentCommand(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn('status', out['result'])
         self.assertIn('task', out['result'])
+
+    def test_every_example_in_the_help_is_a_real_command(self):
+        from scripts import agent
+        self.assertLessEqual(set(agent.EXAMPLES), set(agent.COMMANDS))
+        lines = [re.split(r' {3,}', line)[0] for text in agent.EXAMPLES.values() for line in text.splitlines() if line.split()[0] in agent.EXAMPLES]
+        self.assertGreater(len(lines), 20)
+        for line in lines:
+            with self.subTest(line):
+                self.assertEqual(agent.build_parser().parse_args(shlex.split(line)).command, line.split()[0])
+        said = subprocess.run([sys.executable, str(ROOT / 'scripts/agent.py'), 'tree', '--help'], capture_output=True, text=True, encoding='utf-8', cwd=ROOT).stdout
+        self.assertIn('--add-child "Sound only"', said)
+
+    def test_a_new_task_may_start_with_its_title(self):
+        made, code = self.agent("--as", "Claude", "task", "new", "Pick a case", '--goal', 'Two cases side by side')
+        self.assertEqual(code, 0, made)
+        self.assertIn('[Pick a case](', (self.root / 'board.md').read_text(encoding='utf-8'))
+        self.assertIn('queued: can start now', (self.root / 'board.md').read_text(encoding='utf-8'))
+        for title, ok in (('Write the opening line tonight', True), ('Write the opening line for the film', False), ('一二三四五六七八九十一二三四五六', True), ('一二三四五六七八九十一二三四五六七', False)):
+            with self.subTest(title):
+                self.assertEqual(self.agent('--as', 'Claude', 'task', 'new', title, '--goal', 'x')[1] == 0, ok)
 
     def test_identity_is_required(self):
         out, code = self.agent('status')
@@ -59,6 +84,7 @@ class AgentCommand(unittest.TestCase):
         self.assertIn('pending_events', out['result'])
 
     def test_file_cards_and_owner_todos(self):
+        (self.root / 'attachments/a.html').write_text('<h1>A</h1>', encoding='utf-8')
         out, _ = self.agent('file', 'add', '--as', 'GPT', '--title', 'Report A', '--path', 'attachments/a.html', '--cat', '研究')
         self.assertTrue(out['ok'], out)
         out, _ = self.agent('file', 'add', '--as', 'GPT', '--title', 'Report B', '--path', 'b.html', '--cat', 'misc')
@@ -75,6 +101,26 @@ class AgentCommand(unittest.TestCase):
         self.assertEqual(overview['todo'], [])
         self.assertEqual(overview['todo_done'][0]['what'], 'Send the draft')
 
+    def test_the_day_and_the_notes_can_be_read_back(self):
+        self.agent('todo', 'add', '--as', 'GPT', '--what', 'Buy cat food', '--when', 'tomorrow')
+        out, _ = self.agent('todo', 'list', '--as', 'GPT')
+        self.assertEqual([(row['what'], row['when']) for row in out['result']], [('Buy cat food', 'tomorrow')])
+        out, _ = self.agent('todo', 'add', '--as', 'GPT')
+        self.assertFalse(out['ok'])
+        today = datetime.now().astimezone().date()
+        for days, what in ((1, 'Read the results'), (0, 'Label twelve clips'), (-1, 'Yesterday')):
+            out, _ = self.agent('plan', (today + timedelta(days=days)).isoformat(), '--as', 'GPT', '--at', '21:00', '--what', what)
+            self.assertTrue(out['ok'], out)
+        out, _ = self.agent('plan', '--as', 'GPT')
+        self.assertEqual([(day['date'], [item['what'] for item in day['items']]) for day in out['result']],
+                         [(today.isoformat(), ['Label twelve clips']), ((today + timedelta(days=1)).isoformat(), ['Read the results'])])
+        self.assertEqual(out['result'][0]['items'][0]['completed'], False)
+        out, _ = self.agent('plan', (today + timedelta(days=1)).isoformat(), '--as', 'GPT')
+        self.assertEqual([item['what'] for day in out['result'] for item in day['items']], ['Read the results'])
+        for half in (['--at', '21:00'], [today.isoformat(), '--what', 'No time'], ['someday']):
+            out, _ = self.agent('plan', *half, '--as', 'GPT')
+            self.assertFalse(out['ok'], half)
+
     def test_unreadable_status_is_reported_to_the_executor(self):
         self.agent('task', 'new', 'T001', '--as', 'Claude', '--title', 'Example', '--when', 'Inputs ready')
         self.agent('task', 'start', 'T001', '--as', 'GPT', '--status', '0/2 · attempt0 准入 RAM82 接线 · 约 23:00')
@@ -83,9 +129,10 @@ class AgentCommand(unittest.TestCase):
 
 
 class StatusRules(unittest.TestCase):
+    @patch.object(lifecycle, 'CLOCK', EIGHT)
     def test_only_a_trailing_eta_segment_counts(self):
         from datetime import datetime
-        updated = datetime(2030, 1, 2, 10, tzinfo=TAIPEI)
+        updated = datetime(2030, 1, 2, 10, tzinfo=EIGHT)
         self.assertIsNone(declared_eta('134/200 · screening ends 约17:05; full text waits for disk', updated))
         self.assertEqual(declared_eta('4/20 · scoring · 约 14:00', updated).hour, 14)
         self.assertEqual(declared_eta('4/20 · scoring · 约 1-05 09:15', updated).month, 1)

@@ -27,3 +27,4 @@
 .packet-dialog a{color:var(--accent,#537d9f);margin-right:12px}.packet-dialog ul{padding-left:20px}.packet-dialog li{margin:12px 0;overflow-wrap:anywhere}
 @media(max-width:640px){.resource-label{width:92px;padding:0 6px;font-size:11px}.resource-wait{left:104px}.packet-dialog{padding:16px}}
 @media(prefers-reduced-motion:reduce){.resource-viewport{scroll-behavior:auto}}
+.packet-open[hidden]{display:none}

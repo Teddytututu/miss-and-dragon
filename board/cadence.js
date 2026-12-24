@@ -1,5 +1,7 @@
 /* Full-screen cadence and the user's identity menu. */
 (()=>{
+ // A routine is listed when everybody who takes part in it is on this board.
+ const mine=item=>item.actor.replace('Dragon','GPT').split(' → ').every(id=>id==='program'||BoardIdentity.here(id));
  const $=s=>document.querySelector(s),make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
  const en=()=>window.BoardI18n?.language==='en';
  const t=(zh,english)=>en()?english:zh;
@@ -22,12 +24,12 @@
   body.append(make('p',t('程序负责频繁检查，助手按额度巡检。固定间隔仍遵循提及、临近截止与额度暂停规则。','Programs check frequently; assistants patrol according to quota. Fixed intervals retain mention, deadline and low-quota safeguards.')));
   const table=make('table');table.className='cadence-table';const head=make('thead'),tr=make('tr');
   for(const [zh,english] of [['优先级','Priority'],['事项','Activity'],['谁执行','Who'],['默认','Default'],['当前','Current'],['下次','Next']])tr.append(make('th',t(zh,english)));head.append(tr);table.append(head);
-  const rows=make('tbody');
-  data.items.forEach((item,i)=>{
+  const rows=make('tbody'),shown=data.items.filter(mine);
+  shown.forEach((item,i)=>{
    const row=make('tr');row.dataset.item=item.id;if(item.override)row.className='cadence-overridden';
    const cells=Array.from({length:6},()=>make('td'));row.append(...cells);
    const order=make('div',null,'cadence-order');order.append(make('strong',String(i+1)));
-   for(const [offset,zh,english]of [[-1,'上移','Move up'],[1,'下移','Move down']]){const b=button(offset<0?'↑':'↓',offset<0?'↑':'↓',()=>{const ids=data.order.slice();[ids[i],ids[i+offset]]=[ids[i+offset],ids[i]];return save({order:ids});});b.disabled=i+offset<0||i+offset>=data.items.length;b.setAttribute('aria-label',t(zh,english)+' '+(en()?item.name_en:item.name));order.append(b);}cells[0].append(order);
+   for(const [offset,zh,english]of [[-1,'上移','Move up'],[1,'下移','Move down']]){const b=button(offset<0?'↑':'↓',offset<0?'↑':'↓',()=>{const ids=data.order.slice(),from=ids.indexOf(item.id),to=ids.indexOf(shown[i+offset].id);[ids[from],ids[to]]=[ids[to],ids[from]];return save({order:ids});});b.disabled=i+offset<0||i+offset>=shown.length;b.setAttribute('aria-label',t(zh,english)+' '+(en()?item.name_en:item.name));order.append(b);}cells[0].append(order);
    cells[1].append(make('strong',en()?item.name_en:item.name),make('small',en()?item.description_en:item.description));
    const actors={'program':t('程序','Program'),'program → Dragon':t('程序 → 龙娘','Program → Dragon'),'GPT':t('龙娘','Dragon'),'Claude':t('大小姐','Miss'),'Claude → GPT':t('大小姐定 · 龙娘做','Miss plans · Dragon does')};cells[2].textContent=actors[item.actor]||item.actor;
    const model=item.kind==='model',numeric=model||item.kind==='program';
@@ -59,7 +61,7 @@
  async function init(){await BoardIdentity.ready;
   const bar=make('div',null,'cadence-launch');const launch=button('节奏设置','Cadence settings',open);launch.id='cadence-open';launch.setAttribute('aria-haspopup','dialog');
   const identity=make('details',null,'cadence-identity'),summary=make('summary',BoardIdentity.name('owner')+' ▾');identity.append(summary);
-  const form=make('form'),name=input('text',BoardIdentity.name('owner'));name.maxLength=40;name.required=true;form.append(label(t('你的显示名','Your display name'),name));const save=make('button',t('保存显示名','Save display name'));save.type='submit';form.append(save);const s=make('p');s.setAttribute('role','status');form.append(s);form.onsubmit=async e=>{e.preventDefault();try{await api('/api/display-name',{user_name:name.value});await BoardIdentity.refreshAccounts();summary.textContent=BoardIdentity.name('owner')+' ▾';s.textContent=t('已保存','Saved');}catch(e){s.textContent=e.message;}};identity.append(form);bar.append(launch,identity);$('#agent-panel').after(bar);
+  const form=make('form'),name=input('text',BoardIdentity.name('owner'));name.maxLength=40;name.required=true;form.append(label(t('你的显示名','Your display name'),name));const save=make('button',t('保存显示名','Save display name'));save.type='submit';form.append(save);const s=make('p');s.setAttribute('role','status');form.append(s);form.onsubmit=async e=>{e.preventDefault();try{await api('/api/display-name',{user_name:name.value});await BoardIdentity.refreshAccounts();summary.textContent=BoardIdentity.name('owner')+' ▾';s.textContent=t('已保存','Saved');}catch(e){s.textContent=e.message;}};identity.append(form);bar.append(launch,identity);$('#settings-more').append(bar);
   window.addEventListener('languagechange',()=>{launch.textContent=t('节奏设置','Cadence settings');if(data)render();});
   if(remembered('board-cadence-open')==='1')await open();
  }

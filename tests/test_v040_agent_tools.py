@@ -69,7 +69,7 @@ class AgentTools(unittest.TestCase):
     def test_task_name_limit_and_retitle_preserve_status(self):
         t=self.tools();p=self.root/'tasks/T001-example.md';p.parent.mkdir(exist_ok=True);p.write_text('# Example\n\nKeep this body.\n')
         (self.root/'board.md').write_text('| T001 | [Example](tasks/T001-example.md) | 排队 | GPT | 2026-01-11T00:00:00+00:00 |\n')
-        with self.assertRaises(ValueError):t.retitle(self.root,'T001','A title much longer than sixteen')
+        with self.assertRaises(ValueError):t.retitle(self.root,'T001','A title much longer than one short line')
         t.retitle(self.root,'T001','Short title');self.assertIn('| 排队 | GPT |',(self.root/'board.md').read_text());self.assertIn('Keep this body.',p.read_text())
     def test_inbox_keeps_images_and_does_not_require_assistant_report_replies(self):
         t=self.tools();now=datetime.now(timezone.utc).isoformat();folder=self.root/'attachments/discussion';folder.mkdir(parents=True,exist_ok=True);image='a'*32+'.png';(folder/'images').mkdir(exist_ok=True);(folder/'images'/image).write_bytes(b'image')
@@ -107,6 +107,7 @@ class AgentToolsCLI(unittest.TestCase):
         code,q=self.agent('GPT','decide','T001','Stable ordering','--why','Repeatability');self.assertEqual(code,0,q)
         code,a=self.agent('Claude','veto',q['result']['id'],'Use reviewed ordering');self.assertEqual(code,0,a)
     def test_cli_expiring_card_and_patrol_mood(self):
+        (self.root/'report.html').write_text('<h1>Report</h1>',encoding='utf-8')
         code,a=self.agent('GPT','file','add','--title','Report','--path','report.html','--until','2026-01-11T12:00:00+00:00');self.assertEqual(code,0,a)
         code,a=self.agent('GPT','patrol','Checked');self.assertEqual(code,1);self.assertIn('--mood',a['error'])
         code,a=self.agent('GPT','patrol','Checked','--mood','calm');self.assertEqual(code,0,a)

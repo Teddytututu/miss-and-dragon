@@ -1,157 +1,123 @@
-/* Flat report navigation preserves the renderer-owned cards and opening handlers. */
-(() => {
-  'use strict';
-  const memories = new WeakMap();
-  const make = (tag, className, text) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text != null) node.textContent = text;
-    return node;
-  };
-  const savedTab = () => { try { return localStorage.getItem('ftab'); } catch (_) { return null; } };
-  const saveTab = value => { try { localStorage.setItem('ftab', value); } catch (_) {} };
-  function beforeRender(box) {
-    const filter = document.getElementById('file-filter');
-    if (filter && box.contains(filter)) {
-      const memory = memories.get(box);
-      if (memory) memory.restoreFocus = document.activeElement === filter;
-      box.closest('#files').querySelector('.files-heading').append(filter);
-    }
+const FileIndex = (() => {
+  // The order follows CATEGORIES in scripts/agent.py; an unknown category keeps its own shelf before the last one.
+  const SHELVES = ['最近', '研究', '学习', '事务', '界面与设计', '项目', '其他'];
+  const FIRST = 14;      // rows shown before “turn the page”
+  const two = n => String(n).padStart(2, '0');
+
+  /* A date written in the title wins, because saving a file again moves its own date. */
+  function day(link, today) {
+    const valid = (y, m, d) => { const s = y+'-'+two(m)+'-'+two(d); return +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31 && s <= today ? s : ''; };
+    const title = link.title || '', year = today.slice(0, 4), found = [];
+    for (const m of title.matchAll(/(20\d\d)-(\d\d)-(\d\d)/g)) found.push(valid(m[1], m[2], m[3]));
+    if (!found.some(Boolean)) for (const m of title.matchAll(/(?<![\d-])(\d{1,2})(?:-|月)(\d{1,2})(?![\d-])/g)) found.push(valid(year, m[1], m[2]));
+    if (!found.some(Boolean)) for (const m of (title+' '+(link.path || '')).matchAll(/-(\d\d)(\d\d)(?=$|[\s./\\-])/g)) found.push(valid(year, m[1], m[2]));
+    return found.filter(Boolean).at(-1) || (link.made && link.made <= today ? link.made : '');
   }
-  function enhance(box, order) {
-    const host = box.closest('#files');
-    if (!host) return;
-    host.setAttribute('data-index-tabs', '');
-    let bar = host.querySelector('.findex-bar');
-    if (!bar) {
-      bar = make('div', 'findex-bar');
-      box.prepend(bar);
-    }
-    let tabs = bar.querySelector('.findex-tabs');
-    if (!tabs) { tabs = make('div', 'findex-tabs'); bar.prepend(tabs); }
-    tabs.replaceChildren();
-    tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', '文件分类');
-    const filter = document.getElementById('file-filter');
-    if (filter) { bar.append(filter); filter.placeholder = '搜索报告与文件'; }
-    const memory = memories.get(box) || {preferred: savedTab() || '研究', course: '全部', searchTab: null, searchCourse: '全部'};
-    memories.set(box, memory);
-    const existing = new Map();
-    Array.from(box.children).filter(node => node.classList.contains('factive-group')).forEach(old => {
-      const head = old.querySelector(':scope > summary.factive-head');
-      if (!head) return;
-      const text = head.textContent;
-      const category = text.slice(0, text.lastIndexOf(' · '));
-      // Shallow-copy only the category wrapper to retire its old fold listener.
-      // Move all content nodes, including the original card objects and handlers.
-      const group = old.cloneNode(false);
-      while (old.firstChild) group.append(old.firstChild);
-      old.replaceWith(group);
-      const placeholder = make('summary');
-      placeholder.hidden = true; placeholder.setAttribute('aria-hidden', 'true');
-      group.prepend(placeholder); head.remove(); group.open = true;
-      const records = Array.from(group.querySelectorAll('.fcard')).map(card => ({
-        card, title: (card.querySelector('.fname')?.textContent || '')+' '+(card.dataset.attached||''),
-        course: card.closest('.fcourse')?.querySelector('.fcourse-label')?.textContent || ''
-      }));
-      existing.set(category, {category, group, head, records});
-    });
-    const names = order.filter(name => existing.get(name)?.records.length);
-    for (const category of existing.keys()) if (!names.includes(category) && existing.get(category).records.length) names.push(category);
-    const empty = box.querySelector('.file-empty');
-    const states = names.map((category, index) => {
-      const state = existing.get(category) || (() => {
-        const group = make('details', 'factive-group');
-        const placeholder = make('summary'); placeholder.hidden = true;
-        placeholder.setAttribute('aria-hidden', 'true'); group.append(placeholder); group.open = true;
-        box.insertBefore(group, empty);
-        return {category, group, head: make('summary', 'factive-head'), records: []};
-      })();
-      const {group, head} = state;
-      const hue = Math.round((338 + index * 137.508) % 360);
-      group.style.setProperty('--topic-bg', `hsl(${hue} 48% 98%)`);
-      group.style.setProperty('--topic-border', `hsl(${hue} 46% 84%)`);
-      group.style.setProperty('--topic-ink', `hsl(${hue} 38% 33%)`);
-      group.style.setProperty('--topic-pill-bg', `hsl(${hue} 52% 94%)`);
-      head.classList.add('findex-tab');
-      head.dataset.indexKind = category;
-      group.dataset.indexKind = category;
-      group.classList.add('findex-pane');
-      head.id = 'findex-tab-' + index; group.id = 'findex-pane-' + index;
-      head.setAttribute('role', 'tab'); head.setAttribute('aria-controls', group.id);
-      group.setAttribute('role', 'tabpanel'); group.setAttribute('aria-labelledby', head.id);
-      const label = make('span', 'findex-label', category);
-      state.count = make('span', 'findex-count', state.records.length);
-      head.replaceChildren(label, state.count); tabs.append(head);
-      state.courses = Array.from(group.querySelectorAll(':scope > .fcourse'));
-      if (category === '学习' && state.courses.length > 1) {
-        state.chips = make('div', 'findex-courses');
-        state.chips.setAttribute('role', 'group'); state.chips.setAttribute('aria-label', '课程筛选');
-        const courseNames = ['全部'];
-        state.records.forEach(record => {
-          const course = record.title.match(/[A-Z]{4}\d{4}/)?.[0];
-          if (course && !courseNames.includes(course)) courseNames.push(course);
-        });
-        state.courseNames = courseNames;
-        courseNames.forEach(course => {
-          const chip = make('button', 'findex-course', course); chip.type = 'button'; chip.dataset.course = course;
-          chip.onclick = () => {
-            if (query()) memory.searchCourse = course; else memory.course = course;
-            paint();
-          };
-          state.chips.append(chip);
-        });
-        group.insertBefore(state.chips, group.children[1] || null);
-      }
-      head.onclick = event => {
-        event.preventDefault();
-        if (query()) memory.searchTab = category;
-        else { memory.preferred = category; saveTab(category); }
-        paint();
-      };
-      head.onkeydown = event => {
-        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); head.click(); return; }
-        if (!keys.includes(event.key)) return;
-        event.preventDefault();
-        const target = event.key === 'Home' ? 0 : event.key === 'End' ? names.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + names.length) % names.length;
-        states[target].head.focus(); states[target].head.click();
-      };
-      return state;
-    });
-    if (!names.includes(memory.preferred)) memory.preferred = names[0] || '';
-    const query = () => (filter?.value || '').trim().toLocaleLowerCase();
-    function paint() {
-      const needle = query();
-      const matches = new Map(states.map(state => [state.category, state.records.filter(record => record.title.toLocaleLowerCase().includes(needle))]));
-      let selected = needle ? memory.searchTab || memory.preferred : memory.preferred;
-      if (needle && !memory.searchTab && !matches.get(selected)?.length) selected = states.find(state => matches.get(state.category).length)?.category || selected;
-      states.forEach(state => {
-        const active = state.category === selected;
-        const count = matches.get(state.category).length;
-        state.count.textContent = count;
-        state.head.classList.toggle('is-selected', active);
-        state.head.classList.toggle('is-empty', Boolean(needle) && count === 0);
-        state.head.setAttribute('aria-selected', String(active)); state.head.tabIndex = active ? 0 : -1;
-        state.group.hidden = !active;
-        const wantedCourse = needle ? memory.searchCourse : memory.course;
-        const course = state.courseNames?.includes(wantedCourse) ? wantedCourse : '全部';
-        state.records.forEach(record => {
-          record.card.hidden = !record.title.toLocaleLowerCase().includes(needle) || (state.category === '学习' && course !== '全部' && record.course !== course);
-        });
-        state.courses.forEach(section => { section.hidden = Array.from(section.querySelectorAll('.fcard')).every(card => card.hidden); });
-        if (state.chips) Array.from(state.chips.children).forEach(chip => chip.setAttribute('aria-pressed', String(chip.dataset.course === course)));
-      });
-      if (empty) {
-        const selectedState = states.find(state => state.category === selected);
-        empty.hidden = Boolean(selectedState?.records.some(record => !record.card.hidden));
-        empty.textContent = needle ? '没有匹配的报告与文件' : '还没有报告与文件';
-      }
-    }
-    if (filter) filter.oninput = () => { memory.searchTab = null; memory.searchCourse = '全部'; paint(); };
-    paint();
-    if (filter && memory.restoreFocus) { filter.focus({preventScroll:true}); memory.restoreFocus = false; }
+  /* The day stands at the right edge, so a trailing date in the title is not repeated. */
+  function clean(title) {
+    const out = String(title || '').replace(/^\s*(?:★\s*|【[^】]*】\s*)+/, '').replace(/\s*(?:[（(]\d{1,2}-\d{2}[）)]|·\s*20\d\d-\d\d-\d\d|-\d{4}|\s\d{1,2}-\d{2})\s*$/, '');
+    return out || String(title || '');
   }
-  window.FileIndexTabs = Object.freeze({beforeRender, enhance});
+  function shelf(link) { return String(link.cat || '').trim() || '其他'; }
+  function shelves(list) {
+    const used = new Set(list.filter(row => !row.archived).map(row => row.shelf)), own = [...used].filter(name => !SHELVES.includes(name));
+    return [...SHELVES.slice(0, -1).filter(name => name === '最近' || used.has(name)), ...own, ...(used.has('其他') ? ['其他'] : [])];
+  }
+  function heading(value, today, shelfName) {
+    if (!value) return '没写日期';
+    if (shelfName !== '最近') return +value.slice(5, 7)+' 月';
+    const gap = Math.round((Date.parse(today)-Date.parse(value))/86400000);
+    return gap <= 0 ? '今天' : gap === 1 ? '昨天' : gap < 7 ? '这几天' : '更早';
+  }
+  /* One contents page: newest first, cut into a few stretches of time. */
+  function pages(rows, name, needle, today) {
+    const words = needle.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const picked = rows.filter(r => words.length ? words.every(w => r.text.includes(w)) : !r.archived && (name === '最近' || r.shelf === name));
+    picked.sort((a, b) => (a.archived - b.archived) || b.day.localeCompare(a.day));
+    const parts = [];
+    for (const row of picked) {
+      const label = row.archived ? '收起来的旧材料' : heading(row.day, today, name);
+      if (parts.at(-1)?.label !== label) parts.push({label, rows:[]});
+      parts.at(-1).rows.push(row);
+    }
+    return {parts, total:picked.length};
+  }
+
+  /* Every listed file becomes one row; supporting files hang under the report they belong to. `i` is the place in the
+     board's own list, which is how the computer is asked to open something. */
+  function entries(links) {
+    const type = p => p === '/help' ? '' : /^https?:/i.test(p) ? '网址' : /\.(?:html?|md)$/i.test(p) ? '' : /\.\w{1,5}$/.test(p) ? p.split('.').pop().toUpperCase() : '文件夹';
+    const list = (links || []).map((link, i) => ({...link, i, archived:Boolean(link.archived)})).filter(link => link.path);
+    const parents = new Set(list.filter(link => !link.archived && !link.under).map(link => link.path)), hung = link => link.under && !link.archived && parents.has(link.under);
+    return list.filter(link => !hung(link)).map(link => ({...link, type:type(link.path), kids:list.filter(kid => hung(kid) && kid.under === link.path)}));
+  }
+  /* A report opens in a new tab; any other file is opened by the board's own computer. */
+  function open(link, say) {
+    const url = link.path === '/help' ? (window.BoardI18n?.language === 'en' ? '/help.en.html' : '/help.html')
+      : link.reader_url?.startsWith('/report/') ? link.reader_url : /^https?:\/\//i.test(link.path) ? link.path : '';
+    if (url) { window.open(url, '_blank', 'noopener'); return Promise.resolve(true); }
+    return fetch('/api/open', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({i:link.i})})
+      .then(r => { say(r.ok ? '已打开' : r.status === 403 ? '只能在电脑上打开' : '找不到这个文件', r.ok); return r.ok; }, () => { say('打开失败', false); return false; });
+  }
+
+  let rows = [], name = '最近', all = false, box = null, filter = null;
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
+  const now = () => { const d = new Date(); return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate()); };
+  const query = () => (filter?.value || '').trim();
+
+  function line(row, tagged) {
+    const item = el('li', 'toc-row'+(row.archived ? ' is-old' : '')), opener = button('toc-open', null), when = el('time', 'toc-day', row.day ? row.day.slice(5) : '');
+    const say = (message, ok) => { when.textContent = message; when.classList.toggle('is-bad', !ok); setTimeout(() => { when.textContent = row.day ? row.day.slice(5) : ''; when.classList.remove('is-bad'); }, 1600); };
+    opener.title = [row.title, row.summary || row.description].filter(text => typeof text === 'string' && text).join('\n'); opener.onclick = () => open(row, say);
+    opener.append(el('span', 'toc-title', row.name), el('span', 'toc-dots'));
+    if (row.type) opener.append(el('span', 'toc-tag', row.type));
+    if (tagged) opener.append(el('span', 'toc-tag', row.shelf));
+    opener.append(when); item.append(opener);
+    const copy = button('toc-copy', '⧉', async () => say(await BoardIdentity.copy(row.path) ? '已复制' : '没复制成', true));
+    copy.title = '复制路径'; copy.setAttribute('aria-label', '复制路径：'+row.name); item.append(copy);
+    if (row.kids.length) { const more = el('div', 'toc-kids'); for (const kid of row.kids) more.append(button('toc-kid', kid.title, () => open(kid, say))); item.append(more); }
+    return item;
+  }
+  function draw() {
+    const needle = query(), {parts, total} = pages(rows, name, needle, now()), list = box.querySelector('.toc-list'), limit = all ? Infinity : FIRST;
+    for (const tab of box.querySelectorAll('.toc-tab')) { const on = !needle && tab.dataset.shelf === name; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = tab.dataset.shelf === name ? 0 : -1; }
+    list.replaceChildren(); let shown = 0;
+    for (const part of parts) {
+      if (shown >= limit) break;
+      const block = el('section', 'toc-part'), items = el('ul');
+      for (const row of part.rows.slice(0, limit-shown)) { items.append(line(row, Boolean(needle) || name === '最近')); shown++; }
+      block.append(el('h3', 'toc-when', part.label), items); list.append(block);
+    }
+    if (!total) list.append(el('p', 'toc-none', needle ? '没找到“'+needle+'”' : '这一页还空着'));
+    else if (total > shown) list.append(button('toc-next', '往后翻，还有 '+(total-shown)+' 份', () => { all = true; draw(); }));
+  }
+  function pick(next, focus) {
+    name = next; all = false; try { localStorage.setItem('ftab', next); } catch (_) {}
+    if (filter) filter.value = '';
+    draw(); if (focus) box.querySelector('[data-shelf="'+CSS.escape(next)+'"]').focus();
+  }
+  function build(host) {
+    box = host; box.replaceChildren(); filter = document.getElementById('file-filter');
+    try { const saved = localStorage.getItem('ftab'); if (saved) name = saved; } catch (_) {}
+    const tabs = el('div', 'toc-tabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', '报告分类');
+    const sheet = el('div', 'toc-sheet'), find = el('label', 'toc-find'), list = el('div', 'toc-list'); list.id = 'toc-list'; list.setAttribute('role', 'tabpanel');
+    if (filter) { filter.placeholder = '找一份，旧的也能搜到'; filter.setAttribute('aria-controls', 'toc-list'); filter.oninput = () => { all = false; draw(); }; find.append(filter); }
+    sheet.append(find, list); box.append(tabs, sheet);
+  }
+  function render(host, next) {
+    if (box !== host || !host.querySelector('.toc-sheet')) build(host);
+    rows = entries(next); const today = now();
+    for (const row of rows) { row.day = day(row, today); row.shelf = shelf(row); row.name = clean(row.title); row.text = [row.title, row.shelf, row.path.split(/[\\/]/).pop(), ...row.kids.map(k => k.title)].join(' ').toLocaleLowerCase(); }
+    const have = shelves(rows); if (!have.includes(name)) name = '最近';
+    const tabs = box.querySelector('.toc-tabs'), held = tabs.contains(document.activeElement);
+    tabs.replaceChildren(...have.map(s => { const tab = button('toc-tab', s, () => pick(s)); tab.dataset.shelf = s; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', 'toc-list'); return tab; }));
+    tabs.onkeydown = event => {
+      const at = have.indexOf(name), to = {ArrowLeft:at-1, ArrowRight:at+1, Home:0, End:have.length-1}[event.key];
+      if (to != null) { event.preventDefault(); pick(have[(to+have.length)%have.length], true); }
+    };
+    draw(); if (held) tabs.querySelector('[data-shelf="'+CSS.escape(name)+'"]').focus({preventScroll:true});
+  }
+  return {day, clean, shelf, shelves, pages, entries, open, render, SHELVES};
 })();
+if (typeof module === 'object' && module.exports) module.exports = FileIndex; else window.FileIndex = FileIndex;

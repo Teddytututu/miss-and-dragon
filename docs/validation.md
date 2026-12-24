@@ -10,7 +10,7 @@
 
 ## Current artwork candidate
 
-The candidate includes original MIT SVG character art and Unicode reactions. The bundled Xiaolai subset retains its SIL OFL license. The notebook supports both themes and desktop/mobile layouts; the reaction dialog supports keyboard focus and Escape dismissal.
+The candidate includes the character pictures described in [the picture notes](../assets/README.md) and Unicode reactions. The bundled Xiaolai subset retains its SIL OFL license. The notebook supports both themes and desktop/mobile layouts; the reaction dialog supports keyboard focus and Escape dismissal.
 
 ## 0.4 command acceptance
 

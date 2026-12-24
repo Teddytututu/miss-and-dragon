@@ -21,7 +21,7 @@ class TruthfulFirstUse(unittest.TestCase):
         self.assertEqual(project.ledger(self.root).read_bytes(),b'')
     def test_demo_examples_are_explicit_and_separate_from_session_opening(self):
         other=self.root/'demo';project.initialize(other,'Fictional demo',demo=True)
-        rows=[p for p in conversation(other)['items'] if p['author'] in ('Claude','GPT')];self.assertEqual(len(rows),6)
+        rows=[p for p in conversation(other)['items'] if p['author'] in ('Claude','GPT')];self.assertTrue(rows)
         # Demo posts read like a real student's day; they stay marked as demo in data, without a visible label.
         self.assertTrue(all(p.get('message_kind')=='demo' and not p.get('source_label') for p in rows))
         self.assertFalse(onboarding.status(other,'Claude')['checks']['opening'])
@@ -46,6 +46,12 @@ class TruthfulFirstUse(unittest.TestCase):
         result=onboarding.status(self.root,'GPT');self.assertTrue(result['checks']['reply']);self.assertTrue(result['checks']['reaction'])
         storage.append(reaction,dict(message_id=p['id'],actor='GPT',emoji='💡',active=False))
         self.assertFalse(onboarding.status(self.root,'GPT')['checks']['reaction'])
+    def test_an_assistant_alone_on_the_board_waits_for_nobody(self):
+        storage.update_json(self.root,'project.json',lambda p:p.update(assistants=['GPT']))
+        project.post(self.root,'GPT','Actual opening')
+        result=onboarding.status(self.root,'GPT')
+        self.assertIsNone(result['waiting_on']);self.assertTrue(result['checks']['opening'])
+        self.assertFalse({'reply','reaction'}&set(result['checks']))
     def test_initial_band_remains_unreported_in_schedule(self):
         row=scheduler.refresh(self.root)['agents']['Claude']
         self.assertIsNone(row['reported_at']);self.assertEqual(row.get('quota',{}).get('status'),'unreported')

@@ -4,7 +4,8 @@ import argparse,json,os,subprocess,sys,time,urllib.request
 ROOT=Path(__file__).resolve().parents[1]
 
 def parse_args(argv=None):
-    p=argparse.ArgumentParser();p.add_argument('project',nargs='?');p.add_argument('--question',default='');p.add_argument('--deliverable',default='');p.add_argument('--user-name',default='大肥鱼');p.add_argument('--port',type=int,default=os.environ.get('RESEARCH_BOARD_PORT','8780'));p.add_argument('--agent',choices=['GPT','Claude'],default=os.environ.get('RESEARCH_BOARD_AGENT','GPT'))
+    p=argparse.ArgumentParser();p.add_argument('project',nargs='?');p.add_argument('--question',default='');p.add_argument('--deliverable',default='');p.add_argument('--user-name',default='');p.add_argument('--port',type=int,default=os.environ.get('RESEARCH_BOARD_PORT','8780'));p.add_argument('--language',choices=['zh-CN','en'],default='zh-CN',help='First words on a new board')
+    p.add_argument('--agent',choices=['GPT','Claude'],default=os.environ.get('RESEARCH_BOARD_AGENT') or None,help='Also set up a desktop session of this assistant that looks around at set times (optional)')
     emotes=p.add_mutually_exclusive_group()
     emotes.add_argument('--download-emotes',dest='emotes',action='store_const',const='download',help='Enable the optional local emote guide')
     emotes.add_argument('--unicode-emotes',dest='emotes',action='store_const',const='unicode',help='Use Unicode reactions (default)')
@@ -14,6 +15,7 @@ def parse_args(argv=None):
     night_watch=p.add_mutually_exclusive_group()
     night_watch.add_argument('--install-night-watch','--enable-night-watch',dest='night_watch',action='store_const',const='install',help='Install the optional ten-minute local night watch')
     night_watch.add_argument('--disable-night-watch',dest='night_watch',action='store_const',const='disable',help='Keep the optional night watch disabled')
+    p.add_argument('--anyway',action='store_true',help="Start even inside an assistant's sandbox, where no assistant can be reached")
     a=p.parse_args(argv)
     if not 1024<=a.port<=65535:p.error('Choose a port between 1024 and 65535')
     return a
@@ -49,8 +51,8 @@ def _voice_setup(root,choice=None):
     from board import onboarding
     voice=onboarding.configure_voice(root,choice)
     if voice.get('show_prompt'):
-        setup_message(onboarding.VOICE_PROMPT+'？由部署助手询问；同意后传 --enable-voice，选择关闭传 --disable-voice。',
-                      'Enable optional local voice reading? The deployment assistant asks for your choice. Use --enable-voice or --disable-voice.')
+        setup_message(onboarding.VOICE_PROMPT+'要开就加 --enable-voice。',
+                      'Optional, off by default: local voice reading. Add --enable-voice to turn it on.')
     if voice.get('mode')=='enabled':
         setup_message('语音朗读推荐 CosyVoice（Apache-2.0）：'+voice['project_url']+'；安装说明：'+voice['install_url'],
                       'Voice reader: CosyVoice (Apache-2.0) '+voice['project_url']+'; installation '+voice['install_url'])
@@ -62,8 +64,8 @@ def first_run_options(python,root,choice=None,voice_choice=None,night_watch_choi
     from board import onboarding,storage
     preferences=onboarding.configure_emotes(root,choice)
     if preferences['show_prompt']:
-        setup_message(onboarding.EMOTE_PROMPT+' 部署助手可用 --download-emotes 取得取用提示词，或用 --unicode-emotes 保持默认。',
-                      'Add optional Bilibili emotes? Unicode is the default. Use --download-emotes for the installer AI guide or --unicode-emotes to keep Unicode.')
+        setup_message(onboarding.EMOTE_PROMPT+'要装就加 --download-emotes，按 '+onboarding.EMOTE_GUIDE+' 操作。',
+                      'Optional, off by default: Bilibili emotes (reactions use Unicode). Add --download-emotes and follow '+onboarding.EMOTE_GUIDE+'.')
     if preferences['guide']:
         setup_message('请安装者 AI 按 '+preferences['guide']+' 操作，本机数据目录：'+str(Path(root).resolve()),
                       'Installer AI: follow '+preferences['guide']+' using this project data directory: '+str(Path(root).resolve()))
@@ -71,8 +73,8 @@ def first_run_options(python,root,choice=None,voice_choice=None,night_watch_choi
     voice.setdefault('show_prompt',False)
     watch=onboarding.configure_night_watch(root,night_watch_choice)
     if watch.get('show_prompt'):
-        setup_message(onboarding.NIGHT_WATCH_PROMPT+'？由部署助手询问；同意后传 --install-night-watch，默认不安装。',
-                      'Install the optional night watch (checks every 10 minutes and can be disabled later)? The deployment assistant asks for your choice; use --install-night-watch to agree. It stays disabled by default.')
+        setup_message(onboarding.NIGHT_WATCH_PROMPT+'要装就加 --install-night-watch。',
+                      'Optional, off by default: the night watch checks the board every 10 minutes. Add --install-night-watch to install it.')
     if watch.get('choice')=='install' and watch.get('status') not in ['installed','registered','manual','preview']:
         show_prompt=watch.get('show_prompt',False)
         watch=register_night_watch(python,root)
@@ -91,8 +93,27 @@ def first_run_options(python,root,choice=None,voice_choice=None,night_watch_choi
     return dict(emotes=preferences,voice=voice,night_watch=watch)
 
 
+def who_is_here(root):
+    """Which assistants this computer has. One is enough; the board works with whoever is there."""
+    sys.path.insert(0,str(ROOT))
+    from board import roster
+    able=roster.installed(root);names=lambda roles:', '.join(role+' ('+roster.COMMANDS[role]+')' for role in roles)
+    missing=[role for role in roster.LEADS if role not in able]
+    if able:return 'Assistants: '+names(able)+' - '+able[0]+' leads.'+(' Not installed: '+names(missing)+'.' if missing else '')
+    return 'No assistant yet. Install and sign in to one of '+names(missing)+'; the board picks it up by itself.'
+
+
+FENCED='''This shell may not use the network: it runs inside an assistant's sandbox. A board started from here could not reach
+any assistant. Run the same command again outside the sandbox (in Codex: ask to run it with escalated permissions).
+To start a board that only shows its records, add --anyway.'''
+
+
 def main():
     a=parse_args()
+    if not getattr(a,'anyway',False):
+        sys.path.insert(0,str(ROOT))
+        from board import roster
+        if roster.fenced():raise SystemExit(FENCED)
     env=ROOT/'.venv';python=env/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
     if not python.exists():subprocess.run([sys.executable,'-m','venv','--without-pip',str(env)],check=True)
     ready=subprocess.run([str(python),'-B','-c','import PIL'],capture_output=True)
@@ -101,11 +122,13 @@ def main():
     if a.question:command+=['--question',a.question]
     if a.deliverable:command+=['--deliverable',a.deliverable]
     if a.user_name:command+=['--user-name',a.user_name]
+    if a.project:command+=['--language',getattr(a,'language','zh-CN')]
     subprocess.run(command+['--init-only'],cwd=ROOT,check=True)
     first_run_options(python,ROOT/'data',getattr(a,'emotes',None),getattr(a,'voice',None),getattr(a,'night_watch',None))
-    subprocess.run([str(python),'-B',str(ROOT/'scripts/patrol.py'),a.agent,'--auto'],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
+    if a.agent:subprocess.run([str(python),'-B',str(ROOT/'scripts/patrol.py'),a.agent,'--auto'],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
     def next_steps():
-        subprocess.run([str(python),'-B',str(ROOT/'scripts/onboarding.py'),'status',a.agent],cwd=ROOT,check=True)
+        print(who_is_here(ROOT/'data'),flush=True)
+        if a.agent:subprocess.run([str(python),'-B',str(ROOT/'scripts/onboarding.py'),'status',a.agent],cwd=ROOT,check=True)
     root=ROOT/'data';local=json.loads((root/'project.json').read_text(encoding='utf-8'));url=f'http://127.0.0.1:{a.port}'
     try:
         with urllib.request.urlopen(url+'/api/project',timeout=2) as response:running=json.load(response)

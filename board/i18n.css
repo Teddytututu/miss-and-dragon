@@ -1,20 +1,29 @@
+/* The language choice, and room for longer English words. */
 .language-control{display:block;margin:8px 4px}
 .language-control select{width:100%;min-height:36px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--paper,#fff);color:var(--ink);font:inherit;font-size:13px}
 .language-control select:focus-visible{outline:2px solid var(--accent,#477498);outline-offset:2px}
+#settings-language{display:none}
+#settings-language .language-control{margin:0;min-width:120px}
 html[lang=en] nav .nav-label{font-size:13px;white-space:normal;line-height:1.35}
-html[lang=en] #nav a[href="#todo"]::after{content:"Actions"}
-html[lang=en] #nav a[href="#plan"]::after{content:"Schedule"}
-html[lang=en] #nav a[href="#progress"]::after{content:"Progress"}
+html[lang=en] #nav a[href="#todo"]::after{content:"For you"}
+html[lang=en] #nav a[href="#plan"]::after{content:"Plan"}
+html[lang=en] #nav a[href="#progress"]::after{content:"Projects"}
 html[lang=en] #nav a[href="#tree"]::after{content:"Results"}
 html[lang=en] #nav a[href="#tasks"]::after{content:"Tasks"}
 html[lang=en] #nav a[href="#files"]::after{content:"Files"}
-html[lang=en] body #nav #patrol-mini>summary::after{content:"Patrols"}
+html[lang=en] .note-today-drop.note-drop-active::after{content:"Drop it here"}
+html[lang=en] #detail .result-main-report::after{content:"Open ↗"}
 html[lang=en] .task-ticket .task-timing{font-size:11px}
+html[lang=en] :is(.drawer h4,#msgs .room-reply-button){text-transform:none}
+html[lang=en] #nav #nav-tools button{letter-spacing:0!important;font-size:12px!important;padding-inline:7px!important;gap:3px}
+/* The narrow message box: the words are longer, the slip is not. The :not(#_) match those of room-paper.css. */
+html:not(#_):not(#_):not(#_)[lang=en] body #msgs.dock .room-compose-right{gap:0}
+html:not(#_):not(#_):not(#_)[lang=en] body #msgs.dock .room-compose-right .room-pick{gap:4px;padding-right:6px!important}
+html:not(#_):not(#_):not(#_)[lang=en] body #msgs.dock .room-compose-right .room-submit{padding-inline:12px}
 @media(min-width:821px){html[lang=en] body #nav>a::after{display:none}}
 @media(max-width:820px){
- .language-control{position:fixed;z-index:61;right:12px;top:51px;width:104px;margin:0}
- .language-control select{width:104px;min-height:32px;background:var(--card,#fff)}
+ #settings-language{display:flex}
  html[lang=en] nav .nav-label{white-space:nowrap}
  html[lang=en] body #nav>a::after{font-size:10px;line-height:16px}
- html[lang=en] #nav a[href="#plan"]::after{content:"Plan"}
+ html[lang=en] #nav #nav-tools button{font-size:10px!important;padding-inline:0!important}
 }

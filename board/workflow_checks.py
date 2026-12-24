@@ -79,7 +79,7 @@ def prompt_readability_issues(root):
 
 def lead_review_issues(root,at):
     from . import lifecycle as life
-    local=at.astimezone(life.TAIPEI)
+    local=at.astimezone(life.CLOCK)
     if (local.hour,local.minute)<(22,30):return []
     path=life.data_file(root,'lead-review.md')
     text=path.read_text('utf-8-sig') if path.exists() else ''
@@ -103,7 +103,7 @@ def oss_sync_issues(root,at):
             out.append(dict(owner='Claude',task='-',code='oss_sync_review',what='Open-source changes await review: '+path.stem,fix='Review the commits and validation, then record the decision'))
         elif head.startswith(('Review: returned','审核：退回')):
             out.append(dict(owner='GPT',task='-',code='oss_sync_returned',what='Open-source changes returned: '+path.stem,fix='Apply the review and mark the report pending Claude'))
-    local=at.astimezone(life.TAIPEI)
+    local=at.astimezone(life.CLOCK)
     if local.hour>=22 and not life.data_file(root,f'attachments/open-source-sync/{local:%Y-%m-%d}.md').exists():
         out.append(dict(owner='GPT',task='-',code='oss_sync_missing',what='Today’s open-source review report is due',fix='Prepare the batch or record why this day has no suitable changes'))
     return out

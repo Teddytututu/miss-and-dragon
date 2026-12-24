@@ -73,7 +73,7 @@ class LocalStartup(unittest.TestCase):
                 python.parent.mkdir(parents=True);python.write_bytes(b'')
                 bootstrap=self.bootstrap();args=argparse.Namespace(project=None,port=8799,question='',deliverable='',user_name='Example user',agent='GPT')
                 responses=[io.BytesIO(json.dumps(record).encode()),io.BytesIO(json.dumps(identity).encode())]
-                with patch.object(bootstrap,'ROOT',root),patch.object(bootstrap,'parse_args',return_value=args),patch.object(bootstrap.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(bootstrap.subprocess,'Popen',side_effect=AssertionError('Reused service started a child')),patch.object(bootstrap.urllib.request,'urlopen',side_effect=responses),contextlib.redirect_stdout(io.StringIO()):
+                with patch.object(bootstrap,'ROOT',root),patch.object(bootstrap,'parse_args',return_value=args),patch.object(bootstrap.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(bootstrap.subprocess,'Popen',side_effect=AssertionError('Reused service started a child')),patch.object(bootstrap.urllib.request,'urlopen',side_effect=responses),patch('board.roster.fenced',return_value=False),contextlib.redirect_stdout(io.StringIO()):
                     if accept:bootstrap.main()
                     else:
                         with self.assertRaises(SystemExit):bootstrap.main()

@@ -1,11 +1,44 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+Say one line in the room and somebody starts. Any one of the three assistants is enough.
+
+**The room**
+
+- The board starts the `claude`, `codex` and `agy` command lines itself, so nobody carries messages between two windows any more. Tap a face to see each step; steps that matter wait for your yes; stop at any time; after a restart the conversations go on where they were.
+- Brainstorm: each of them answers alone, and in the next round they pick holes in each other’s answers.
+- The lead passes work on, somebody else reviews it, work that is not good enough goes back, and you get the outcome in one line. When a quota runs out, the next assistant takes the same message.
+- “Keep going while I am away” is off at first. Once on, the progress is looked at every ten minutes, and finished or stalled work is carried on.
+- Private chats answer on the spot too.
+
+**For everyone**
+
+- Claude, GPT or Gemini: any one is enough. Pick who is on the board in Settings; the others put away their portraits and stickers.
+- Settings also hold the folder they work in, how much they ask before acting, and phone access.
+- Phone access is off at first and needs a password. Whether the phone may start an assistant is a second switch. See the [phone page](docs/phone.md).
+- The install guide is new: one message does it, with no second window and no questions about subscriptions.
+
+**The look**
+
+- The notebook is redrawn: the room, the person cards, the sticker book and the drawings in the margin, with 32 moods for each of the four characters. They take over from the former portraits and 16 moods; the old mood names still work.
+- The sample is now “Understanding meows”, a made-up project in English and Chinese. It is for looking only and starts nobody.
+- The English page is complete.
+
+**Commands for the assistants**
+
+- New: `decision` (what is yours to decide), `rule` (a correction kept as a rule, and as a check when it comes back), `about` (what the project is after). `tree` without a name prints the whole tree, and `task new "Title"` numbers itself.
+- A report can stay in the working folder: `file add`, `tree --page` and `decision add --page` copy it to the board together with its pictures.
+- Keeping records with these commands no longer asks you each time. Changing files and running anything else still does.
+
+**Also**
 
 - Added deterministic human-cognition anchor tracking, rejection-rule feedback into `replenish_gate.py` and `collab_orchestrator.py`, and quiet 20-minute briefing slot packing (`board/cognitive_scheduler.py`).
 - Added the read-only five-layer interactive system topology view (`/topology/`, `/topology/api/live`) with hover/click relational highlighting (`1-Hop` and `Full Chain`), clickable upstream/downstream chips, and a sidebar shortcut.
 - Hardened single-lock deduplicated gzip storage (`board/storage.py`), descriptor-verified bounded caching (`board/file_cache.py`), persisted GPU runway threshold settings, and strict approved-only runway counting.
 - Removed 73 redundant legacy files (unused sprite atlases, old screenshots, one-off diagram build fonts/scripts, personal-only lint plugins, and zero-reference fragment docs) to keep the repository lean.
+
+Upgrading from 0.6: follow the three steps under [Upgrade](docs/install-with-agent.md#upgrade) in the install guide. Tasks, conversations, reports and plans carry on.
 
 ## 0.6.0
 

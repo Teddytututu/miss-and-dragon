@@ -18,10 +18,8 @@
     const cs = getComputedStyle(list);
     const padL = parseFloat(cs.paddingLeft) + 6, padR = parseFloat(cs.paddingRight) + 6;
     const width = list.clientWidth - padL - padR;
-
-
     const W = Math.floor(width), gapY = 18, gapX = 22;
-    const top = 16;
+    const top = document.documentElement.classList.contains('theme-pink') ? (innerWidth <= 720 ? 40 : 46) : 16;  // room for the figure on the upper edge
     const sky = new Array(W).fill(top);
     const single = W < 460, base = W >= 700 ? 232 : 210;
     const placed = [];
@@ -37,7 +35,6 @@
       const deg = (i % 2 ? 1 : -1) * (0.6 + rand(seed, 3) * (single ? 1.6 : 2.9));
       const tilt = Math.ceil(w * Math.sin(Math.abs(deg) * Math.PI / 180) / 2);
       let bestX = 0, bestY = Infinity, bestScore = Infinity;
-
       const cands = new Set();
       for (let k = 0; k < W; ) {
         let e = k; while (e < W && sky[e] === sky[k]) e++;
@@ -63,8 +60,6 @@
       const near = placed.filter(o => o.x < box.x + box.w + 40 && box.x < o.x + o.w + 40 && o.y < box.y + box.h + 40 && box.y < o.y + o.h + 40).map(o => o.c);
       let color = seed % 3; for (let t = 0; t < 3 && near.includes(color); t++) color = (color + 1) % 3;
       if (item.dataset.c !== String(color)) item.dataset.c = String(color);
-      const colors = document.documentElement.classList.contains('theme-pink') ? ['#fff7df','#fff0f5','#eaf3ff'] : ['#eaf3ff','#fff7df','#eef5ef'];
-      item.style.setProperty('--note-paper', colors[color]);
       placed.push({...box, c: color});
     });
     list.style.height = Math.round(Math.max(...sky) + 14) + 'px';

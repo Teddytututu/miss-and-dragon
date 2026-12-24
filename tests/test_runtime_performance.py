@@ -169,7 +169,7 @@ class RuntimePerformance(unittest.TestCase):
         self.assertEqual(sum(role=='owner' for role in result['roles'].values()),1)
         self.assertEqual(result['accounts']['reader']['password_hash'],'')
 
-    def test_bundled_svg_fallback_does_not_create_artwork(self):
+    def test_bundled_pictures_are_found_without_creating_artwork(self):
         result = onboarding.bundled_artwork()
         self.assertEqual((result['expected'], result['valid']), (2, 2))
         self.assertTrue(all((app.ASSETS.parent / row['file']).is_file() for row in result['files']))

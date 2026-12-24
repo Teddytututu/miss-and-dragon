@@ -25,5 +25,5 @@ The first command enables local images when they are ready. The second uses Unic
 ```
 
 - The manifest stores IDs and labels. Image addresses are used only during retrieval. Keep the images and manifest in local project data, outside source control or release archives.
-- 自备角色 PNG 放在 `<data-dir>/attachments/generated/{owner,Claude,GPT}/`，头像用 `avatar.png`，表情文件名见[素材说明](assets.md)。公开版随包提供原创 SVG。
+- 自备角色图片的放法见[图片说明](assets.md)；自带的贴纸开箱就能用。
 

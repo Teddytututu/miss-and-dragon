@@ -2,6 +2,8 @@
 
 The night watch reads local JSON progress, updates project X/N and ETA, and records events that need attention. It runs as a Python script. The assistant session handles those events and any model work.
 
+**The easy way needs no installation.** Switch on “Keep going while I am away” in the settings (我不在也接着干). While the board is running it then does this round itself every ten minutes and hands what it finds to the lead in the room: a run that finished or stands still, a free slot, or open tasks nobody is working on. The same finding is told once. Steps that need your yes still wait for you, so choose the permission level with that in mind. The switch is off until you turn it on, and only this computer can. The rest of this page is for a watch that runs without the board, or for projects with their own run queue.
+
 ## Install and bootstrap integration
 
 The stable installation CLI is:

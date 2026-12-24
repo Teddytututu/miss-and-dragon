@@ -4,7 +4,7 @@ test('wall stays within its width, preserves stable positions and separates card
   const cards=Array.from({length:8},(_,i)=>({classList:{contains:()=>true},dataset:{wallText:'A'.repeat(20+i*20)},textContent:'Note',style:{setProperty(k,v){this[k]=v;},removeProperty(){}},offsetHeight:90+i*10}));
   const classes=new Set(),list={clientWidth:width,children:cards,style:{},classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}};
   const root={matches:()=>true,classList:{contains:()=>true}};
-  const context={window:{},document:{getElementById:()=>list,documentElement:root},getComputedStyle:()=>({paddingLeft:'4',paddingRight:'4'}),MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},addEventListener(){}};
+  const context={window:{},innerWidth:width+100,document:{getElementById:()=>list,documentElement:root},getComputedStyle:()=>({paddingLeft:'4',paddingRight:'4'}),MutationObserver:class{observe(){}},ResizeObserver:class{observe(){}},setTimeout:()=>0,clearTimeout(){},addEventListener(){}};
   let source=fs.readFileSync('board/notebook.js','utf8').replace('  later();','  window.layout=layout;');
   vm.runInNewContext(source,context);context.window.layout();
   const boxes=()=>cards.map(c=>({x:parseFloat(c.style.left),y:parseFloat(c.style.top),w:parseFloat(c.style.width),h:c.offsetHeight,color:c.dataset.c}));
@@ -21,7 +21,7 @@ test('container width changes relayout the wall while height changes stay quiet'
  const classes=new Set(),list={clientWidth:700,children:cards,style:{},classList:{contains:k=>classes.has(k),add:k=>classes.add(k),remove:k=>classes.delete(k)}};
  const root={matches:()=>true,classList:{contains:()=>true}},timers=new Map();let tick=0,resize;
  const flush=()=>{while(timers.size){const batch=[...timers.values()];timers.clear();for(const fn of batch)fn();}};
- const context={window:{},document:{getElementById:()=>list,documentElement:root},getComputedStyle:()=>({paddingLeft:'4',paddingRight:'4'}),MutationObserver:class{observe(){}},ResizeObserver:class{constructor(fn){resize=fn;}observe(el){assert.equal(el,list);}},setTimeout(fn){timers.set(++tick,fn);return tick;},clearTimeout(id){timers.delete(id);},addEventListener(){}};
+ const context={window:{},innerWidth:1200,document:{getElementById:()=>list,documentElement:root},getComputedStyle:()=>({paddingLeft:'4',paddingRight:'4'}),MutationObserver:class{observe(){}},ResizeObserver:class{constructor(fn){resize=fn;}observe(el){assert.equal(el,list);}},setTimeout(fn){timers.set(++tick,fn);return tick;},clearTimeout(id){timers.delete(id);},addEventListener(){}};
  vm.runInNewContext(fs.readFileSync('board/notebook.js','utf8'),context);flush();
  const first=cards.map(c=>c.style.left);resize();assert.equal(timers.size,0);
  list.style.height='1200px';resize();assert.equal(timers.size,0);

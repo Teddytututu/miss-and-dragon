@@ -6,7 +6,7 @@
 
 新建任务时会提示看板和归档中的相似名字，方便主线先核对旧任务的范围。
 
-Claude 的可选消息时间提示与 Codex 醒来先看钟，见[安装说明](install-with-agent.zh-CN.md#本机时间提示)。
+Claude 的可选消息时间提示与 Codex 醒来先看钟，见[安装说明](install-with-agent.zh-CN.md#可选的部分)。
 
 流程检查按连续达标次数收口：示例核对每个执行角色都有能开工的活，连续十次达标后解决，失败归零。详见[连续检查](process-checks.zh-CN.md)。
 

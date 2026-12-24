@@ -29,7 +29,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from board.wake_store import JournalMismatchError, LOOPBACK_OPENER, WakeBus, ack_board, parse_exchange_notes, safe_session_tag  # noqa: E402
-from board.wake_targets import ASSISTANTS, targets  # noqa: E402
+from board.wake_targets import ASSISTANTS, woken  # noqa: E402
 
 
 def _parse_ts(raw: Any) -> datetime:
@@ -111,7 +111,7 @@ def pending_messages(posts: Sequence[Dict[str, Any]], role: str, since: datetime
             continue
         parent = by_id.get(str(post.get("parent_id") or ""))
         parent_author = parent.get("author") if isinstance(parent, dict) else None
-        if role in targets(post.get("author"), post.get("body"), parent_author):
+        if role in woken(post, parent_author):
             matched.append(post)
     matched.sort(key=lambda p: _parse_ts(p["created_at"]))
     return matched

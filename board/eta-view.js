@@ -1,7 +1,25 @@
-/* ETA text only; dates use the board's Taipei clock. */
+/* Forecast text and clocks, always in the reader's own time zone. */
 (function(root){
- const dateKey=d=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
- const time=d=>new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
+ // Records without an offset, and plain dates, are local time.
+ function parse(value){
+  if(value==null||value==='')return null;
+  let raw=value;
+  if(typeof raw==='number')raw=Math.abs(raw)<1e12?raw*1000:raw;
+  if(typeof raw==='string'){raw=raw.trim().replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:)/,'$1T$2');if(/^\d{4}-\d{2}-\d{2}$/.test(raw))raw+='T00:00:00';}
+  const date=new Date(raw);return Number.isFinite(+date)?date:null;
+ }
+ const two=n=>String(n).padStart(2,'0');
+ function dateParts(value=new Date()){
+  const d=parse(value);
+  return d&&{day:d.getDate(),month:d.getMonth()+1,year:d.getFullYear(),hour:d.getHours(),minute:d.getMinutes(),weekday:d.getDay()};
+ }
+ const dateKey=value=>{const p=dateParts(value);return p?p.year+'-'+two(p.month)+'-'+two(p.day):'';};
+ const time=value=>{const p=dateParts(value);return p?two(p.hour)+':'+two(p.minute):'';};
+ function format(value,now=new Date()){
+  const d=parse(value);if(!d)return '';
+  const day=dateKey(d),today=dateKey(now),tomorrow=dateKey(new Date(+parse(now)+86400000));
+  return (day===today?'今天':day===tomorrow?'明天':day.slice(5))+' '+time(d);
+ }
  const duration=seconds=>{const m=Math.max(1,Math.ceil(seconds/60));return m<60?m+'分钟':+(m/60).toFixed(1)+'小时';};
  function label(eta,now=new Date()){
   if(!eta)return '';
@@ -49,7 +67,7 @@
   const match=condition.match(/^(?:等)?([\p{L}\p{M}]{1,8}回复)/u);
   return match?'等'+match[1]:eta?.short_condition&&size('等'+condition)<=14?'等'+condition:'';
  }
- // Status text “约 HH:MM / 约 明天 HH:MM / 约 MM-DD HH:MM” (also 预计…), Taipei clock; '' once passed.
+ // Status text “约 HH:MM / 约 明天 HH:MM / 约 MM-DD HH:MM” (also 预计…); '' once passed.
  function declared(status,now){
   const m=String(status||'').match(/(?:^|·)\s*(?:预计(?:完成)?|约)\s*(明天|\d{1,2}-\d{2})?\s*(\d{1,2}):(\d{2})\s*$/);  // only a trailing “· 约 HH:MM” segment counts
   if(!m)return '';
@@ -84,5 +102,5 @@
   }
   return compact(left,timing?timing+(left?'':' 交'):'');
  }
- const api={label,detail,duration,history,task,progress};if(typeof module==='object' && module.exports)module.exports=api;else root.EtaView=api;
+ const api={label,detail,duration,history,task,progress,parse,dateKey,time,dateParts,format};if(typeof module==='object' && module.exports)module.exports=api;else root.EtaView=api;
 })(typeof window==='object'?window:globalThis);

@@ -46,11 +46,12 @@ class GeneratedArtwork(unittest.TestCase):
                 self.assertEqual(headers['Content-Type'],'image/svg+xml')
         self.assertEqual(self.request('/generated/Claude/thinking')[1],SVG)
         self.assertEqual(self.request('/generated/Claude/happy.png')[1],SVG)
-    def test_original_svg_covers_missing_mood_and_preserves_legacy_files(self):
-        status,body,headers=self.request('/generated/GPT/calm')
-        self.assertEqual(status,200);self.assertTrue(body.startswith(b'\x89PNG'))   # bundled original PNG first
-        self.assertEqual(headers['Content-Type'],'image/png')
-        self.assertTrue((Path(__file__).resolve().parents[1]/'board/art/gpt-calm.svg').is_file())
+    def test_bundled_sticker_covers_a_mood_without_a_generated_file(self):
+        for who,mood,sticker in [('GPT','calm','gpt-calm'),('Gemini','avatar','gemini-calm'),('owner','proud','owner-smug')]:
+            status,body,headers=self.request(f'/generated/{who}/{mood}')
+            self.assertEqual((status,headers['Content-Type']),(200,'image/webp'))
+            self.assertEqual(body,(Path(__file__).resolve().parents[1]/f'board/stickers/{sticker}.webp').read_bytes())
+        self.assertEqual(self.request('/generated/GPT/dancing')[0],404)
         self.assertEqual(self.request('/generated/Other/avatar.svg')[0],404)
 
 if __name__=='__main__':unittest.main()

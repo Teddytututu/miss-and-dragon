@@ -2,7 +2,7 @@
 from datetime import datetime,timedelta
 from pathlib import Path
 import re,uuid
-from . import storage,exchange,lifecycle,project
+from . import storage,exchange,intake,lifecycle,moods,project,roster
 
 KINDS={'design':'design','budget':'budget','conclusion':'conclusion','external':'external','deletion':'deletion',
        '设计':'design','预算':'budget','结论':'conclusion','对外':'external','删除':'deletion'}
@@ -10,7 +10,7 @@ KINDS={'design':'design','budget':'budget','conclusion':'conclusion','external':
 def stamp(now=None):return lifecycle.moment(now) or datetime.now().astimezone()
 def records(root):return storage.lines(lifecycle.data_file(root,'attachments/coordination.jsonl'))
 def record_value(who,kind,body,**extra):
-    if who not in lifecycle.ROLES:raise ValueError('Choose Claude or GPT')
+    if who not in lifecycle.ACTORS:raise ValueError('Choose Claude, GPT or Gemini')
     if not isinstance(body,str) or not body.strip():raise ValueError('Provide concrete text')
     return dict(id=uuid.uuid4().hex[:8],by=who,kind=kind,body=body.strip(),at=stamp().isoformat(),**extra)
 def record(root,who,kind,body,**extra):
@@ -26,7 +26,7 @@ def ask(root,who,title,body,kind,options,lean=None):
     if len(options)<2 or any(not isinstance(x,str) or not x.strip() for x in options):raise ValueError('ask requires two --option values')
     if not isinstance(body,str) or not body.strip():raise ValueError('Provide concrete text')
     exchange.validate_plain(who,body,options,lean)
-    row=record(root,who,'ask',body,title=title,category=KINDS[kind],options=list(options),lean=lean,peer='Claude' if who=='GPT' else 'GPT')
+    row=record(root,who,'ask',body,title=title,category=KINDS[kind],options=list(options),lean=lean,peer='GPT' if who=='Claude' else 'Claude')
     row['exchange_title']='['+row['id']+'] ['+row['category']+'] '+title
     row.update(exchange.write(root,who,row['exchange_title'],body,ask=True,options=options,lean=lean))
     return row
@@ -43,7 +43,7 @@ def decide(root,who,task,body,why):
     if not lifecycle.TASK.fullmatch(task) or not why.strip():raise ValueError('Provide a T-number and --why')
     return record(root,who,'decision',body,task=task,why=why)
 def veto(root,who,identifier,body):
-    if who!='Claude':raise ValueError('The lead (Claude) reviews and vetoes execution choices')
+    if who!=(boss:=roster.lead(root)):raise ValueError('The lead ('+boss+') reviews and vetoes execution choices')
     if not any(r['id']==identifier and r['kind']=='decision' for r in records(root)):raise ValueError('Choose an existing decision ID')
     return record(root,who,'veto',body,ref=identifier)
 def expiry(value):
@@ -88,6 +88,18 @@ def plan(root,date,time,what,kind):
         item.update(time=time,what=what,kind=kind);items.sort(key=lambda r:r.get('time',''))
         days.sort(key=lambda r:r.get('date',''))
     storage.update_json(root,'overview.json',update);return dict(date=date,time=time,what=what)
+def agenda(root,day=None,*,today=None):
+    """The schedule from today on, or one day of it, with what is already ticked off."""
+    from . import plan_checks
+    if day and (not re.fullmatch(r'\d{4}-\d\d-\d\d',day) or lifecycle.moment(day+'T00:00:00') is None):raise ValueError('Use an ISO calendar date')
+    today=today or stamp().date()
+    days=storage.read(Path(root)/'overview.json',{}).get('schedule',[]);checks=storage.read(Path(root)/'attachments/plan-checks.json',{})
+    rows=[]
+    for row in plan_checks.project(days,checks,today):
+        date=plan_checks.day_key(row,today)
+        if date==day if day else date>=today.isoformat():
+            rows.append(dict(date=date,items=[{k:item[k] for k in ('time','what','kind','who','completed') if item.get(k) not in (None,'')} for item in row.get('items',[])]))
+    return sorted(rows,key=lambda r:r['date'])
 def progress(root,line,text):
     if not line.strip() or not text.strip():raise ValueError('Provide a research line and current observation')
     def update(d):
@@ -95,12 +107,19 @@ def progress(root,line,text):
         if row is None:row=dict(line=line);rows.append(row)
         row.update(text=text,updated=stamp().isoformat())
     storage.update_json(root,'overview.json',update);return dict(line=line,text=text)
-def tree(root,title,*,status=None,summary=None,task=None,result=None,add_child=None):
+def shelve(overview,path,title):
+    """A page opens from the list of reports: one that is not there yet joins it under this title."""
+    links=overview.setdefault('links',[])
+    if any(link.get('path')==path for link in links):return
+    if any(link.get('title')==title for link in links):title+=' · '+Path(path).stem
+    links.insert(0,dict(title=title,path=path,cat='研究',archived=False))
+def tree(root,title,*,status=None,summary=None,task=None,result=None,add_child=None,page=None):
     if status is not None and status not in ('todo','doing','done'):raise ValueError('Use todo, doing or done')
     if task and not lifecycle.TASK.fullmatch(task):raise ValueError('Use a T-number')
+    page=intake.bring(root,page) if page else page
     def update(d):
-        found=[r for r in lifecycle.nodes(d) if r.get('title')==title]
-        if len(found)!=1:raise ValueError('Choose one existing result-tree title')
+        every=list(lifecycle.nodes(d));found=[r for r in every if r.get('title')==title]
+        if len(found)!=1:raise ValueError('Choose one existing result-tree title: '+' / '.join(str(r.get('title')) for r in every))
         row=found[0]
         if add_child is not None:
             child_title=add_child.strip()
@@ -115,13 +134,16 @@ def tree(root,title,*,status=None,summary=None,task=None,result=None,add_child=N
                 children.append(row)
         if status is not None:row['status']=status
         if summary is not None:row['summary']=summary
+        if page is not None:
+            row['page']=page
+            if page:shelve(d,page,row['title'])
         for key,value in [('tasks',task),('results',result)]:
             if value and value not in row.setdefault(key,[]):row[key].append(value)
         row['updated']=stamp().isoformat()
     storage.update_json(root,'overview.json',update)
     return dict(node=add_child.strip() if add_child is not None else title,status=status)
 def finding(root,who,body,task=None):
-    if who!='Claude':raise ValueError('The lead (Claude) records research conclusions')
+    if who!=(boss:=roster.lead(root)):raise ValueError('The lead ('+boss+') records research conclusions')
     if task and not lifecycle.TASK.fullmatch(task):raise ValueError('Use a T-number')
     if not body.strip():raise ValueError('Write the conclusion')
     path=lifecycle.data_file(root,'findings.md')
@@ -131,7 +153,7 @@ def finding(root,who,body,task=None):
     return dict(path='findings.md',task=task)
 def retitle(root,task,title):
     title=title.strip()
-    if not title or len(title)>16 or any(c in title for c in '\r\n|'):raise ValueError('Task names use 1–16 characters on one line')
+    if not lifecycle.fits(title):raise ValueError(lifecycle.TOO_LONG)
     path=lifecycle.data_file(root,'board.md');spec=lifecycle.task_spec(root,task)
     with storage.locked(root):
         raw=path.read_bytes();rows=[r for r in lifecycle.parse_board(raw.decode('utf-8-sig')) if r['task']==task]
@@ -162,7 +184,7 @@ def enough_messages(root, who):
 
 def react_message(root, who, message_id, emoji, *, enough=False, remove=False):
     from .app import REACTIONS
-    if who not in ('Claude', 'GPT') or emoji not in REACTIONS:
+    if who not in project.ASSISTANTS or emoji not in REACTIONS:
         raise ValueError('Choose an assistant and an available reaction')
     if enough and remove:
         raise ValueError('Use --enough with an active reaction')
@@ -190,7 +212,7 @@ def inbox(root,who):
         seen=set(storage.read(path,{}).get('seen',[]));fresh=[]
         for p in posts:
             if p['id'] in seen:continue
-            value=dict(id=p['id'],author=p.get('author'),body=p.get('body',''),at=p.get('created_at'),images=p.get('images',[]),image_paths=[])
+            value=dict(id=p['id'],author=p.get('author'),body=moods.in_words(root,p),at=p.get('created_at'),images=p.get('images',[]),image_paths=[])
             for asset in value['images']:
                 name=asset if isinstance(asset,str) else asset.get('name','')
                 if re.fullmatch(r'[a-f0-9]{32}\.(?:png|jpg|webp|gif)',name):value['image_paths'].append(str(lifecycle.data_file(root,'attachments/discussion/images/'+name).resolve()))
@@ -199,7 +221,7 @@ def inbox(root,who):
     # The assistant chooses whether text or an explicit reaction is sufficient.
     acknowledged=enough_messages(root,who)
     pending_rows=[dict(id=p['id'],author=p['author'],body=p.get('body','')) for p in posts if p['id'] not in replied and (
-        p.get('author')=='owner' and p['id'] not in acknowledged or p.get('author') in ('Claude','GPT') and (p.get('body') or '').lstrip().startswith('@'+who))]
+        p.get('author')=='owner' and p['id'] not in acknowledged and not p.get('sticker') or p.get('author') in project.ASSISTANTS and (p.get('body') or '').lstrip().startswith('@'+who))]
     return dict(new_messages=fresh[-50:],pending_replies=pending_rows[-50:])
 def react_owed(root,who):
     from .message_controls import reaction_state

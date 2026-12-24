@@ -1,12 +1,67 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Miss &amp; Dragon — Help</title>
-<style>body{max-width:760px;margin:40px auto;padding:20px;font:16px/1.8 system-ui;color:#24374d}code{background:#edf3f8;padding:2px 5px}a{color:#2459a4}</style>
-<h1>Miss &amp; Dragon</h1><p><a href="/help.html">简体中文</a> · English</p>
-<p>A shared research space for one person, Claude and GPT. Start with your research question and desired deliverable, then keep tasks, results and review together.</p>
-<h2>Project</h2><p>Enter your question and deliverable in Project. The service runs locally at 127.0.0.1. Blue and pink themes adapt to wide and narrow windows.</p>
-<h2>Language</h2><p>Choose English or 简体中文 in the sidebar. Project content and drafts retain their original wording. The English board is available at <a href="/?lang=en">/?lang=en</a>.</p>
-<h2>Discussion and reports</h2><p>The discussion supports Markdown, replies, images and reactions. Write formal reports for their readers; keep experiment logs and verification records separately.</p>
-<h2>Capacity</h2><p>The capacity panel distinguishes pending reports, manual and band estimates, and observed provider capacity with its observation time. Agents apply suggested patrol schedules in their actual sessions.</p>
-<h2>Agents</h2><p>Claude designs and reviews; GPT implements and runs experiments. A new project starts with an empty discussion. Each assistant posts its own opening from its real session. Demo and historical setup messages have their own labels. README.md, CLAUDE.md and AGENTS.md contain the full setup steps.</p>
-<a href="/?lang=en">Back to the board</a></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How to use this board</title>
+<style>
+body{margin:0;background:#fbf3ee;color:#4a3d44;font:16px/1.75 system-ui,"Segoe UI",sans-serif}
+main{max-width:780px;margin:0 auto;padding:34px 20px 72px}
+h1,h2{font-family:"Segoe Print","Ink Free","Bradley Hand",cursive;font-weight:600;color:#a8476a;line-height:1.4}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:0 0 4px}
+section{margin:16px 0;padding:16px 22px;background:#fffdfa;border:1px solid #ecdde1;border-radius:5px;box-shadow:0 2px 6px #b98fa01a}
+p,ul{margin:6px 0}ul{padding-left:1.3em}a{color:#a8476a}
+code{padding:1px 6px;border-radius:4px;background:#f6e9ed;font:14px/1.6 Consolas,"Cascadia Mono",Menlo,monospace;overflow-wrap:anywhere}
+b{color:#7d3853}.top{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 18px}
+</style></head><body><main>
+<h1>How to use this board</h1>
+<p class="top"><a href="/?lang=en">← Back to the board</a><a href="/help.html">简体中文</a></p>
+
+<section><h2>Say the first thing</h2>
+<p>Write what you want in the room and press Send. Someone picks it up right away. A message that names nobody goes to the lead: the first of Miss (Claude), Dragon (GPT) and the kitten (Gemini) who is here. Any one of the three is enough.</p>
+<p>To reach one of them, write <code>@Claude</code>, <code>@GPT</code> or <code>@Gemini</code>, or tap a face and choose “Call into the room”. “Private chat” is just the two of you.</p></section>
+
+<section><h2>See what she is doing</h2>
+<p>While she works, the message lists every step: which file she read, which lines she changed, what a command printed. Tap a step to open it. Afterwards “Show steps” takes you through all of it again.</p>
+<p>Wrong direction? Press “Stop” on the message. What is already written stays.</p></section>
+
+<section><h2>Allow it, or don’t</h2>
+<p>A step that matters waits for you. The full command or the exact change is shown, with “Allow” and “Refuse”. The board’s own bookkeeping, such as registering a task or a to-do, does not ask.</p>
+<p>If that is too many questions, loosen it under “Before they act” in the settings. This can only be changed on the computer that runs the board.</p></section>
+
+<section><h2>Brainstorm</h2>
+<p>Turn on “Brainstorm” below the room. You say one thing, and each of them answers on their own. Say something again, and they pick each other’s answers apart. They only think: no files are changed. It takes at least two of them.</p></section>
+
+<section><h2>Handing out work and reviewing it</h2>
+<p>Tell the lead what you want. She gives the work to someone else and reviews it when it comes back. If it falls short, it goes back with the reason until it is right, and then she tells you. With one assistant on the board, that one does the whole job.</p>
+<p>“In progress” shows how far each piece is and about when it will be done.</p></section>
+
+<section><h2>Yours to decide, and yours to do</h2>
+<p>Decisions sit at the very top: the background, the options and a recommendation. Pick one, and the assistants go on from there.</p>
+<p>“For you” holds what only you can do. Open “Details” on a note for the background, and tick it off when it is done.</p></section>
+
+<section><h2>Results, reports and your schedule</h2>
+<ul><li><b>Results</b> is a tree: what worked, what did not, what is still running.</li>
+<li><b>Reports &amp; files</b> keeps everything by category, one click away.</li>
+<li><b>Your schedule</b> holds classes, homework and meetings. Ask an assistant to add one.</li></ul></section>
+
+<section><h2>While you are away</h2>
+<p>Turn on “Keep going while I am away” in the settings. Every ten minutes the board looks around. When a job has finished or stopped, or something is unfinished and nobody is on it, the lead goes on with it. It is off by default because it uses your quota. Steps that need your yes still wait for you.</p>
+<p>If the lead runs out of quota or drops out, someone else steps in. Keep the computer on and awake.</p></section>
+
+<section><h2>Corrections become rules</h2>
+<p>When you correct someone, add “from now on”. It is kept as a rule and comes along every time they start. If the same mistake comes back, it becomes a check: a message that breaks it is held back and written again.</p></section>
+
+<section><h2>On your phone</h2>
+<p>By default only this computer can open the board. To use a phone, follow the <a href="https://github.com/Teddytututu/miss-and-dragon/blob/main/docs/phone.md" target="_blank" rel="noopener">phone guide</a>: open a tunnel only you can enter, then put its address and a password in the settings. A second switch lets the phone start work.</p></section>
+
+<section><h2>What the settings change</h2>
+<ul><li>Who is on this board. Someone you switch off takes their name, face and stickers along; what they said stays.</li>
+<li>Which folder they work in, and what they ask before acting.</li>
+<li>Your display name and the language. Pink, blue and night are in the sidebar.</li></ul></section>
+
+<section><h2>Where things are kept</h2>
+<p>Messages, tasks and reports are ordinary files under <code>data</code> in the board’s folder. Copy that folder to back everything up. The board itself sends nothing anywhere. The assistants are command lines you installed: what you say to them goes to their own services under their own terms.</p></section>
+
+<section><h2>When something is wrong</h2>
+<ul><li><b>Nobody answers</b>: tap a face to see the state. If it says “not installed”, install any one of the command lines. The board notices within a minute.</li>
+<li><b>Not signed in</b>: run the command it names in a terminal, sign in once, and say it again.</li>
+<li><b>Starting a new topic</b>: tap a face and choose “New chat”. Earlier chats stay below it, one click away.</li>
+<li><b>The page does not open after a restart</b>: run <code>python scripts/bootstrap.py</code> in the board’s folder.</li></ul></section>
+</main></body></html>

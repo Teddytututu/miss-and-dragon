@@ -1,5 +1,5 @@
-This page is for the two AI assistants; users can skip it.
-For an overview, see “How it works” in the README.
+This page is for assistants that visit the board from a desktop session. Whoever answers from the discussion room gets the rules there and can skip it.
+For an overview, see [Architecture](../docs/ARCHITECTURE.md).
 
 # Wake contract
 

@@ -1,5 +1,5 @@
 """Frozen ETA display contracts, with fictional dates and task descriptions."""
-import unittest,subprocess,shutil
+import os,unittest,subprocess,shutil
 from pathlib import Path
 @unittest.skipUnless(shutil.which('node'),'Node is optional for JavaScript checks')
 class EtaView(unittest.TestCase):
@@ -15,5 +15,5 @@ assert.equal(e.label({mode:'complete',completion_label:'已交示例',actual_at:
 assert.match(e.detail({mode:'conditional',condition:'接手',confidence:'低',basis:'小规模对照'}),/把握：低.*小规模对照/);
 assert.equal(e.label({mode:'continuous'}),'随实验队列交付');
 assert.equal(e.label({mode:'conditional',short_condition:'领取'},now),'等领取后更新');"""
-        result=subprocess.run(['node','-e',script],cwd=root,capture_output=True,text=True)
+        result=subprocess.run(['node','-e',script],cwd=root,capture_output=True,text=True,env={**os.environ,'TZ':'Asia/Shanghai'})
         self.assertEqual(result.returncode,0,result.stderr)

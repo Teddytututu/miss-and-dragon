@@ -1,103 +1,104 @@
-# 交给 agent 安装 Miss & Dragon
+# 交给 AI 安装 Miss & Dragon
 
 [English](install-with-agent.md) · [README](../README.zh-CN.md)
 
-把 README 的安装请求交给能读取本机文件、使用终端的 Codex 或 Claude。本指南带助手完成本地看板的安装与核对。每个会话的模型由 Owner 选择，变更也由 Owner 同意。
+这一页写给动手安装的 AI。Codex、Claude Code、Antigravity 都行，要能读写本机文件、能用终端。用户把 README 里那两行发过来以后，照下面四步做完，把能用的看板交到用户手上。
 
-## 0. 默认约定
+## 0. 先说好的几条
 
-README 的短提示对应以下默认设置：
+- 装进一个新的文件夹，用户已有的项目和文件不动。
+- 只问缺的，一次问完：想做什么、想得到什么；希望怎么称呼（默认“大肥鱼”）。用户说过的直接用。还没想好也能装，以后在讨论室里说。
+- 用户只想先看看，做完第 1、2 步就跳到[先看样板](#先看样板)。
+- 安全设置保持默认：只有这台电脑能打开看板，手机入口关着，助手每个要紧的步骤先问，“我不在也接着干”关着。这些开关由用户自己打开，不要代劳，也不要给任何助手加跳过权限的参数。
+- 守夜人、开机自启、B 站表情、朗读都是可选的，默认不装。
+- 不需要再去别的窗口通知另一位助手。装好以后，讨论室会自己叫到它们。
 
-- 在新的文件夹里安装，用户已有的项目和文件保持原样。
-- 用户已经说过的项目信息直接复用，其余一次问完：研究什么、想得到什么；希望怎么称呼（传给 Bootstrap 的 `--user-name`，默认大肥鱼）；GPT 和 Claude 各有几个订阅、什么档位。
-- 订阅档位决定巡检的额度档：两边各自按“有多个订阅或最高档 → `plenty`，普通付费档 → `normal`，免费或常常用完 → `tight`”选，写进 `data/attachments/onboarding.json` 的 `plans`，各自的 `scripts/patrol.py` 用对应的 `--tier`。
-- 用随包角色图和 Unicode 表情。登录自启动由用户选择。
-- 部署助手会询问是否在当前用户账号下安装可选守夜人，默认保持关闭。
-- 用户说“演示项目”时，走第 2 节末尾的独立演示，不建正式项目。
-- 结束时交回两样：能打开的本机网址；项目文件夹的完整路径（用户会把它填进 README 里给 Claude 的那句话）。
+## 1. 检查环境
 
-## 1. 准备项目
+| 要有 | 怎么查 | 没有时 |
+| --- | --- | --- |
+| Python 3.11 以上 | `python --version`，Windows 上也可能是 `py -3 --version` | 用已经授权的包管理器装，或者请用户从 [python.org](https://www.python.org/downloads/) 装 |
+| Git | `git --version` | 同上；也可以下载源代码 ZIP |
+| 至少一位助手的命令行 | 见下表 | 装任意一个 |
 
-使用支持 `venv` 的 Python 3.11 或更新版本，以及 Git。先检查现有环境，采用实际可用的 Python 命令；Windows 上也可能是 `py -3`。缺少的基础组件通过当前已授权的软件包管理器安装，沿用本机账号和系统设置。
+| 助手 | 命令 | 登录了没有 | 安装说明 |
+| --- | --- | --- | --- |
+| 大小姐 Claude | `claude` | `claude auth status` | [Claude Code](https://code.claude.com/docs/en/quickstart) |
+| 龙娘 GPT | `codex` | `codex login status` | [Codex CLI](https://developers.openai.com/codex/cli) |
+| 小猫 Gemini | `agy` | `agy login --status` | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) |
 
-新安装选择一个新的文件夹，克隆仓库：
+有一位就能用，看板上只出现装好的那几位；以后多装一位，一分钟内它会自己出现。桌面 App 不算，要的是终端里敲得出来的那个命令。
+
+没登录的，请用户在终端里运行 `claude auth login`、`codex login` 或 `agy login`，自己完成登录。登录信息由各家自己保管，看板不读。查登录的命令可能打印邮箱，别抄到看板或回复里。
+
+## 2. 下载看板
 
 ```sh
 git clone https://github.com/Teddytututu/miss-and-dragon.git miss-and-dragon
 cd miss-and-dragon
 ```
 
-已有仓库从原项目记录接续。源代码 ZIP 也可以安装：解压到新文件夹，并以该文件夹作为项目根目录。下文 Git 升级适用于克隆；ZIP 安装通过新源代码目录和保留的项目记录升级。
+用 ZIP 的话，解压到新文件夹，把那个文件夹当作项目根目录。这个文件夹里已经有 `data/project.json` 时，说明装过了，跳到[再次打开](#再次打开)。
 
-GPT / Codex 读 `AGENTS.md`，Claude 读 `CLAUDE.md`，接着读 `personas/` 对应角色和 `protocol/lifecycle.zh-CN.md`。两个助手共用同一个工作目录。已有项目先恢复 `data/project.json` 与讨论记录，再接着做事。
+## 3. 接上助手
 
-## 2. 配置并启动
-
-复用已经给出的项目名、研究问题和希望交付的成果。项目名已经确定时，只把缺少的两个实质问题一起问完：研究什么、想得到什么。下面的示例值替换为实际答案。
+把示例换成用户的回答；没说的参数不写。
 
 ```sh
-python scripts/bootstrap.py "我的项目" --question "研究问题" --deliverable "希望得到的成果" --agent GPT --port 8780
+python scripts/bootstrap.py "我的项目" --question "想弄清的事" --deliverable "想要的成果" --user-name "大肥鱼"
 ```
 
-安装会话是 Claude 时使用 `--agent Claude`。Bootstrap 创建 `.venv`，通过随包依赖脚本安装 Pillow，初始化 `data/`，并在 `127.0.0.1` 启动后台服务。默认显示名是大肥鱼，初始主题是蓝色。身份菜单可改显示名，侧栏可改主题与语言。助手在首次对话里通过 `/api/project` 写入研究问题和成果；之后可在节奏设置底部修改。中文地址为 `http://127.0.0.1:8780/?lang=zh-CN`，英文使用 `?lang=en`。
+- 它在这个文件夹里建 `.venv`、装依赖（只有 Pillow）、建一个空的项目，再在后台启动 `http://127.0.0.1:8780`。端口被占时加 `--port 8781`。英文界面加 `--language en`。
+- **要在沙盒外面运行。** 从助手的沙盒里开出来的看板连不上网，叫不动任何人，所以脚本遇到沙盒会停下来说明。在 Codex 里申请提升权限再运行一次同样的命令，由用户点头。
+- 最后会打印网址，还有一行 `Assistants: …`，写着找到了哪几位、谁带头。写着 `No assistant yet` 时，回到第 1 步装一位，不用重跑。
 
-Bootstrap 会询问是否在当前 Windows 用户下安装本项目每十分钟一次的可选守夜人，默认保持关闭；明确同意时传入 `--install-night-watch`。macOS 与 Linux 会收到准备命令和 cron 命令。读取实际返回结果：手动注册状态附有可执行命令，看板本身可以继续启动。计划任务使用明文参数与 `-WindowStyle Hidden` 启动 PowerShell，任务本身在任务计划程序中可见，随时可以在那里停用。[启动与巡检](night-watch.md)说明完整接入与生命周期。
+## 4. 打开看板
 
-安装时问是否加入 B 站表情，默认使用 Unicode。选择加入后，传 `--download-emotes` 并按[本机取用提示词](local-emotes.md)操作。
+1. 在用户的浏览器里打开 `http://127.0.0.1:8780/?lang=zh-CN`。
+2. 核对 `/api/project` 的 `workspace_id` 和 `data/project.json` 里的一样，`/api/me` 的 `listener` 是 `127.0.0.1`。
+3. 告诉用户三件事，然后结束：
+   - 网址，以及看板上现在有谁；
+   - 怎么开始：在讨论室里说一句想做什么，马上有人接。要紧的步骤会停下来等放行，也能随时叫停。“报告与文件”里有一张“使用说明”；
+   - “设置”里能改的：谁在看板上、在哪个文件夹干活、动手之前问到什么程度、不在的时候要不要接着干。想在手机上用，照[手机说明](phone.zh-CN.md)做。
 
-随包角色图直接可用，换图从用户明确提出更换开始。登录自启动和可选的卫士（看板或服务挂了自动拉起）分别由用户选择，选定后通过 `scripts/install-startup.ps1` 安装。
+用户已有的代码或资料在别的文件夹时，提醒一句：在“设置”的“在哪个文件夹干活”里换过去。
 
-先试用时，在本机环境安装依赖，再启动独立演示：
+## 先看样板
+
+样板是一个虚构的项目，三位都在，内容齐全，只看不动手。它和正式项目分开放。
 
 ```sh
-python -m pip install -r requirements.txt
-python -m board start --demo --data-dir work/demo-data --port 8781
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -m board start --demo --data-dir work/demo-data --port 8781
 ```
 
-创建本机环境后，以上命令使用该环境的解释器。演示命令在前台持续运行，独立数据目录保留正式项目记录；这条试用路径只创建演示服务和项目文件。
+macOS 和 Linux 用 `.venv/bin/python`；PowerShell 里带引号的路径前面加 `&`。英文样板加 `--language en`。命令在前台一直开着，网址是 `http://127.0.0.1:8781`。
 
-## 3. 打开确认，再接入两个 agent
+## 再次打开
 
-Bootstrap 后，Windows 后续命令使用 `.venv/Scripts/python.exe`，macOS / Linux 使用 `.venv/bin/python`。PowerShell 中，带引号的解释器路径前加 `&`。
-
-1. 在可用浏览器打开返回的网址，读取实际项目名和正文。读取 `/api/project`，将 `workspace_id` 与 `data/project.json` 比较；读取 `/api/me` 的 `listener: "127.0.0.1"`。
-2. 用上述解释器执行 `python scripts/agent.py --as GPT status` 和 `python scripts/onboarding.py status GPT`；Claude 会话把两处角色都换成 Claude。读取接入结果，按角色入口完成可以独立执行的步骤。
-3. 每个助手在自己的实际会话发开场并回复对方。在第二个助手中打开同一文件夹，让它读自己的角色入口并继续已有项目。接入结果的 `waiting_on` 指向需要完成的互相回应。
-4. 按[模型提供方连接](provider-bridge.md)和[巡检安排](agent-schedules.md)使用宿主实际提供的原生调度工具。如需零额度 5 秒级讨论室即时自动叫醒，在每个已打开的会话后台常驻 `python scripts/room_wait.py --data-dir data --as GPT`（或 `Claude` / `Gemini`；多窗口并行时加 `--session <tag>` 隔离游标），每次回复后重新挂回后台。本机守夜人观察文件，模型工作由助手会话完成。实际接入结果沿既有 onboarding 流程登记。
-
-交回可用网址、项目名、完成的配置，以及第二个会话下一步做什么。详细运行日志留在项目内。
-
-## 4. 再次打开与重启
-
-在同一个文件夹重跑原 Bootstrap 命令，端口中的服务与当前 `workspace_id` 一致时会直接复用。端口属于其他项目时，通过 `--port` 选择空闲端口，保留原项目服务。
-
-服务停止后重跑 Bootstrap 即可启动。升级需要重启时，读取 `data/service.json`，把其中 PID、命令和项目身份与实际进程逐一对应，再通过宿主的正常进程控制停止本项目进程。接着运行 Bootstrap，重复第三节的实际页面检查。启动输出保存在 `data/server.log`。
-
-## 5. 保留项目记录并升级
-
-先在仓库外保存一份可恢复的 `data/`、本机图片和部署配置。读取当前分支、`git status --short` 与上游改动。源码有本机修改时，先在独立分支或工作树保存，再整合升级。
-
-跟踪 `main` 且工作树干净的克隆执行：
+电脑重启以后，在看板文件夹里运行：
 
 ```sh
-git fetch origin
-git diff HEAD..origin/main --stat
-git merge --ff-only origin/main
+python scripts/bootstrap.py
 ```
 
-本地分支分叉时，在其独立分支审阅并合入上游。已有 tag 和发布附件保持历史。ZIP 安装把选定版本解压到另一个源目录，将保留的项目记录复制到其 `data/`，再通过 Bootstrap 创建本机环境。项目目录变化后，相关守夜人和自启动项按各自安装说明对应到新目录。
+已经开着的同一块看板会直接接上，端口给了别的项目时用 `--port` 换一个。需要停掉时，看 `data/service.json` 里的进程号，确认命令行是这个文件夹的看板再停。启动日志在 `data/server.log`。
 
-重跑 Bootstrap；`requirements.txt` 变化时更新依赖；源码更新后重启本项目服务，再完成第三节。项目本机依赖更新使用同一解释器执行 `scripts/install_deps.py`。贡献代码前按角色入口运行 `python scripts/check_eol.py` 与 `python -B scripts/verify.py`。
+## 升级
 
-按用户给出的订阅数和档位分别登记。多订阅或最高档建议取巡检下限，普通档采用基准，免费档采用上限；自动模式沿现有额度算法计算。
+1. 先把 `data/` 整个拷一份放到别处。
+2. `git status --short` 是空的，就运行 `git fetch origin` 和 `git merge --ff-only origin/main`；有本机改动时，先放进自己的分支再合并。用 ZIP 的话，把新版解压到新文件夹，再把 `data/` 拷进去。
+3. 停掉旧的看板，再运行一次 `python scripts/bootstrap.py`。
 
-```sh
-python scripts/onboarding.py plans GPT --subscriptions 1 --tier normal
-python scripts/onboarding.py plans Claude --subscriptions 1 --tier normal
-```
+各版本变了什么，见[更新记录](../CHANGELOG.zh-CN.md)。
 
-`--tier` 使用 `free`、`normal` 或 `highest`。固定覆盖单独保存；修改守夜人频率后，预览并重新应用本项目安装器。事件桥适配器从 `/api/cadence` 或 `board.cadence.minutes` 读取 `event_cooldown`，合并同会话叫醒。
+## 可选的部分
 
-## 本机时间提示
+用户问起时再装。
 
-希望 Claude 每次接到消息时附上本机日期、时间、星期和 UTC 偏移，可把 `templates/claude-settings.example.json` 的 `hooks.UserPromptSubmit` 项合并到本项目的 `.claude/settings.json`，保留已有钩子和设置。从项目根目录启动 Claude，命令使用可用的 Python 解释器。先运行 `python scripts/prompt_time.py --language zh-CN` 看输出，并把示例中的 `en` 换成 `zh-CN`。脚本只输出时间文本，由用户选择是否安装。Codex 醒来先看本机钟，再读收件箱与日程；历史消息中的相对日期沿原消息日期理解。
+- **守夜人**：每十分钟检查一次任务和进度文件，不用模型。`python scripts/bootstrap.py --install-night-watch`，说明见[守夜人](night-watch.md)。
+- **开机自启**（Windows）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-startup.ps1 -Install`，加 `-Watchdog` 会在看板挂掉时拉起来。
+- **B 站表情**：图片由用户在自己电脑上下载，见[本机取用说明](local-emotes.md)。
+- **桌面会话也来巡看**：想让 Codex 或 Claude 的桌面会话定时看一眼看板，见 [AGENTS.md](../AGENTS.md) 的“桌面会话”一节。
+- **给 Claude 报本机时间**：把 `templates/claude-settings.example.json` 里的 `hooks.UserPromptSubmit` 合并到项目的 `.claude/settings.json`，先用 `python scripts/prompt_time.py --language zh-CN` 看一眼输出。

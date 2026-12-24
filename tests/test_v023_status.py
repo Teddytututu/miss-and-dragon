@@ -29,7 +29,7 @@ class CompactStatus(unittest.TestCase):
             return rules[-1]
         for theme, colors in {
             'default': ['#16a34a', '#2563eb', '#f59e0b'],
-            'pink': ['#3aa676', '#e0558f', '#e8a33d'],
+            'pink': ['#9bd3b5', '#f2a3c3', '#f6c28f'],
         }.items():
             for state, color in zip(['done', 'doing', 'todo'], colors):
                 self.assertIn('border-left-color:' + color + '!important',

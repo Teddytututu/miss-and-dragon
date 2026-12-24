@@ -8,6 +8,7 @@ import unittest
 import urllib.error
 import urllib.request
 
+from board import demo
 from board.app import create_server
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,11 +22,13 @@ def _walk_tree(nodes):
 
 
 class BoardContractTests(unittest.TestCase):
-    def setUp(self):
-        self.overview = json.loads((ROOT / "demo/overview.json").read_text(encoding="utf-8"))
-
     def test_demo_projects_notes_links_and_tree_contract(self):
-        projects = self.overview.get("progress_lines")
+        for language in ("zh", "en"):
+            with self.subTest(language=language):
+                self.check_sample(demo.overview(language))
+
+    def check_sample(self, overview):
+        projects = overview.get("progress_lines")
         self.assertIsInstance(projects, list)
         self.assertGreater(len(projects), 0)
         for item in projects:
@@ -35,7 +38,8 @@ class BoardContractTests(unittest.TestCase):
             self.assertTrue(title.strip())
             self.assertIsInstance(item.get("auto_gpu"), bool)
 
-        for note in self.overview.get("todo") or []:
+        self.assertTrue(overview["todo"] and overview["links"] and overview["tree"])
+        for note in overview["todo"]:
             self.assertIsInstance(note, dict)
             self.assertIsInstance(note.get("what"), str)
             self.assertTrue(note["what"].strip())
@@ -48,7 +52,7 @@ class BoardContractTests(unittest.TestCase):
                     isinstance(val, str) or (isinstance(val, list) and all(isinstance(x, str) for x in val))
                 )
 
-        for link in self.overview.get("links") or []:
+        for link in overview["links"]:
             self.assertIsInstance(link, dict)
             self.assertIsInstance(link.get("title"), str)
             self.assertIsInstance(link.get("path"), str)
@@ -59,7 +63,7 @@ class BoardContractTests(unittest.TestCase):
             if "approved" in link and "draft" in link:
                 self.assertFalse(link["approved"] and link["draft"])
 
-        for node in _walk_tree(self.overview.get("tree")):
+        for node in _walk_tree(overview["tree"]):
             self.assertIsInstance(node.get("title"), str)
             self.assertTrue(node["title"].strip())
 
@@ -121,10 +125,11 @@ class BoardContractTests(unittest.TestCase):
             count = len(re.findall(r"!important\b", text, flags=re.I))
             self.assertLessEqual(count, limit, f"board/{name} gained !important overrides ({count} > {limit})")
 
-    def test_copy_reference_hooks_present(self):
+    def test_copy_reference_button_is_shared(self):
+        self.assertIn("ref-copy-btn", (ROOT / "board/identity.js").read_text(encoding="utf-8"))
         for name in ("index.html", "todo-notes.js", "research-view.js"):
             text = (ROOT / "board" / name).read_text(encoding="utf-8")
-            self.assertIn("ref-copy-btn", text, f"board/{name} missing copy-reference hook")
+            self.assertIn("refButton(", text, f"board/{name} missing copy-reference button")
 
 
 if __name__ == "__main__":

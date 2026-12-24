@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,json,sys,importlib.util,os
 from .environment import use_project_environment
 if __name__=='__main__':use_project_environment(module='board')
-from . import project,storage,scheduler
+from . import project,storage,scheduler,demo
 from .app import create_server
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -13,9 +13,10 @@ def build_parser():
     p.add_argument('--delete',metavar='MESSAGE_ID')
     p.add_argument('--data-dir',type=Path,default=ROOT/'data');p.add_argument('--port',type=int,default=os.environ.get('RESEARCH_BOARD_PORT','8780'))
     p.add_argument('--demo',action='store_true');p.add_argument('--init-only',action='store_true')
+    p.add_argument('--language',default='zh-CN',help='First words of a new board and of the --demo sample: zh-CN or en')
     p.add_argument('--read-only',action='store_true',help='Serve existing data as a read-only preview')
     p.add_argument('--accounts',action='store_true',help='Enable explicitly initialized local accounts')
-    p.add_argument('--question',default='');p.add_argument('--deliverable',default='');p.add_argument('--user-name',default='大肥鱼')
+    p.add_argument('--question',default='');p.add_argument('--deliverable',default='');p.add_argument('--user-name',default='',help='What the owner is called on the board')
     return p
 
 def parse_args(argv=None,*,parser=None):
@@ -26,7 +27,7 @@ def parse_args(argv=None,*,parser=None):
 def main():
     p=build_parser();a=parse_args(parser=p);root=a.data_dir.resolve()
     if a.action=='message':
-        if a.project not in {'Claude','GPT'} or not a.delete:p.error('Use message Claude|GPT --delete MESSAGE_ID')
+        if a.project not in project.ASSISTANTS or not a.delete:p.error('Use message Claude|GPT|Gemini --delete MESSAGE_ID')
         try:result=project.delete_message(root,a.delete,a.project,assistant=True)
         except (ValueError,PermissionError) as error:p.error(str(error))
         print(json.dumps(result,ensure_ascii=True));return
@@ -38,12 +39,12 @@ def main():
     if existing:
         if a.project and existing['name']!=a.project:p.error('Choose another --data-dir for a separate project')
     else:
-        name=a.project or ('小模型读长文档' if a.demo else '新研究项目')
+        sample=demo.language_of(a.language);name=a.project or (demo.about(sample)['name'] if a.demo else 'New project' if sample=='en' else '新研究项目')
         if sys.stdin.isatty() and not a.demo and not (a.question and a.deliverable):
             a.question=input('一句研究问题 / Research question: ').strip();a.deliverable=input('想要的成果 / Desired deliverable: ').strip()
         if a.demo and not (a.question and a.deliverable):
-            a.question='手机上的小模型读长文档时，KV 缓存能压到多小还不掉准确率';a.deliverable='压缩率—准确率曲线和一份组会报告'
-        project.initialize(root,name,a.question,a.deliverable,a.user_name,a.demo)
+            a.question=demo.about(sample)['question'];a.deliverable=demo.about(sample)['deliverable']
+        project.initialize(root,name,a.question,a.deliverable,a.user_name,a.demo and sample,sample)
         existing=None
     # A fresh demo keeps its seeded day; configure only updates real projects.
     if a.question and a.deliverable and not a.read_only and not (a.demo and existing is None):project.configure(root,a.question,a.deliverable)

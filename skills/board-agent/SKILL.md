@@ -1,6 +1,6 @@
 ---
 name: board-agent
-description: Operate the research collaboration board as an assistant (Claude as research lead, GPT as executor). Use at the start of every wake or patrol, and whenever you change a task's state, report progress, post to the discussion, answer the owner's private messages, add a report card or an owner to-do, or acknowledge night-watch events.
+description: Operate the Miss & Dragon board as one of its assistants (Claude, GPT or Gemini; the first one present leads, the others carry out). Use at the start of every wake or patrol, and whenever you change a task's state, report progress, post to the discussion, answer the owner's private messages, add a report card or an owner to-do, or acknowledge night-watch events.
 ---
 
 # Board agent
@@ -8,10 +8,12 @@ description: Operate the research collaboration board as an assistant (Claude as
 All board actions go through one command; never edit `data/board.md`, `overview.json` or the message ledgers by hand.
 
 ```bash
-python scripts/agent.py --as <Claude|GPT> <command> ...
+python scripts/agent.py --as <Claude|GPT|Gemini> <command> ...
 ```
 
 Every call prints one JSON object with `ok`, `command`, `result` and `error`. If `ok` is false, read `error`, fix the input and try once more; do not work around the command by writing files directly.
+
+In the discussion room the first message of a conversation brings its own rules; the wake order below is for desktop sessions.
 
 ## Every wake, in this order
 
@@ -20,6 +22,13 @@ Every call prints one JSON object with `ok`, `command`, `result` and `error`. If
 3. Handle events (`events`, then `events --ack ID` once handled), then your flow issues (`check`).
 4. Do the work. Record each real state change with `task ...`.
 5. End with `patrol "one sentence" --every MINUTES --mood NAME`.
+
+## Everyday records
+
+- Register work with `task new --title "..." --when "..." --goal "what to do and what counts as done"`; the result names the number. `task start`, `task deliver --evidence FILE`, `task accept` and `task reject` move it on. Whoever delivered it does not accept it, unless they are alone on the board.
+- `plan` reads the schedule from today on, `plan DATE --at 18:00 --what "..."` adds to it. `todo list`, `todo add` and `todo done` keep the owner's sticky notes.
+- `file add --title "..." --path FILE` hangs a report in the list; add it again under the same title after it changed. `tree NODE --add-child "..." --status done --summary "..." --page FILE` puts a result on the tree. Files in the working folder are copied to the board together with the pictures they use.
+- `rule add "..."` keeps what the owner corrected; when the same mistake comes back, `rule check ID --forbid PATTERN` holds back later posts that contain it.
 
 ## Questions, notes and moods
 

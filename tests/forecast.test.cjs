@@ -1,3 +1,5 @@
+// The expected clock times below are written in this zone, whatever the computer's own zone is.
+process.env.TZ='Asia/Shanghai';
 const test=require('node:test'),assert=require('node:assert/strict');
 const eta=require('../board/eta-view.js');
 const now=new Date('2030-01-02T10:00:00+08:00');
