@@ -172,6 +172,17 @@ class Room(unittest.TestCase):
                 cli.say(text(closing, 2)), cli.say(DONE)
                 self.assertEqual(self.posts('Claude')[-1]['body'], answer.strip() + '\n\n' + closing)
 
+    def test_a_draft_that_was_written_again_is_not_posted_twice(self):
+        facts = ' '.join(f'Item {n} is checked, the number is {n * 37} and it matches the ledger.' for n in range(1, 9))
+        extra = 'Two machines came free in the meantime, so the waiting work moved there and should be ready by nine tonight. ' * 3
+        draft, again, closing = 'Not everything is checked yet. ' + facts, 'All of it is checked now. ' + facts + ' Nothing is left for you.', 'The card is closed.'
+        cli = self.claude('how are things')
+        for number, words in enumerate((extra, draft, again, closing)):
+            cli.say(text(words, number))
+            cli.say(dict(type='user', isSynthetic=True, message=dict(role='user', content='Stop hook feedback: finish it first')))
+        cli.say(DONE)
+        self.assertEqual([p['body'] for p in self.posts('Claude')], ['\n\n'.join((extra.strip(), again, closing))])
+
     def test_messages_sent_meanwhile_share_the_next_turn(self):
         cli = self.claude('@Claude one')
         self.ask('@Claude two'), self.ask('@Claude three')
@@ -429,7 +440,7 @@ class Room(unittest.TestCase):
         cli.say(dict(method='turn/completed', params=dict(threadId='th', turn=dict(id='tu', status='interrupted'))))
         self.assertEqual(self.turn('GPT')['state'], 'stopped')
 
-    def test_codex_says_itself_what_is_not_the_answer(self):
+    def test_of_codex_only_the_last_words_are_posted(self):
         def say(cli, uid, phase, words):
             cli.say(dict(method='item/started', params=dict(threadId='th', item=dict(type='agentMessage', id=uid, text='', phase=phase))))
             cli.say(dict(method='item/agentMessage/delta', params=dict(threadId='th', itemId=uid, delta=words)))
@@ -440,10 +451,10 @@ class Room(unittest.TestCase):
         self.assertEqual(self.turn('GPT')['parts'][0]['text'], note)      # The page still shows it while it works.
         cli.say(over)
         self.ask('@GPT and why'), until(lambda: self.turn('GPT')['state'] == 'running')
-        say(cli, 'c', None, answer), say(cli, 'd', None, 'That is all.'), cli.say(over)      # An older model marks nothing.
+        say(cli, 'c', None, answer), say(cli, 'd', None, 'That is all.'), cli.say(over)
         self.ask('@GPT go on'), until(lambda: self.turn('GPT')['state'] == 'running')
         say(cli, 'e', 'commentary', note), cli.say(over)      # Nothing else was said.
-        self.assertEqual([p['body'] for p in self.posts('GPT')], ['The second one.', answer.strip() + '\n\nThat is all.', note.strip()])
+        self.assertEqual([p['body'] for p in self.posts('GPT')], ['The second one.', 'That is all.', note.strip()])
 
     def test_the_board_command_runs_in_the_shell_each_assistant_types_into(self):
         rules = {role: self.hub.rules(role) for role in ('Claude', 'GPT', 'Gemini')}

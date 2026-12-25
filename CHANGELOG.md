@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- An answer that an assistant gives before its last step reaches the room too. Only its last words did before, so a long answer could get lost behind “that is done as well”. Short lines about what comes next still stay out, and so do the progress notes of GPT.
+- An answer that an assistant gives before its last step reaches the room too. Only its last words did before, so a long answer could get lost behind “that is done as well”. Short lines about what comes next still stay out, and so do the progress notes of GPT and a draft that was written again.
 
 ## 0.7.0
 
