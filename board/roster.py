@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import functools
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
@@ -22,7 +23,8 @@ from . import storage
 COMMANDS = dict(Claude='claude', GPT='codex', Gemini='agy')
 LEADS = tuple(COMMANDS)
 SIGN_IN = dict(Claude='claude auth login', GPT='codex login', Gemini='agy login')
-SIGNED_IN = dict(Claude=['auth', 'status'], GPT=['login', 'status'], Gemini=['login', '--status'])      # ends with 0 when it is
+SIGNED_IN = dict(Claude=['auth', 'status'], GPT=['login', 'status'], Gemini=['login', '--status'])
+NOBODY = re.compile(rb'not (?:signed|logged) in|"loggedIn": *false', re.I)
 USUAL = '~/.local/bin', '~/.gemini/bin', '~/AppData/Local/agy/bin', '/opt/homebrew/bin', '/usr/local/bin'    # where they install to
 REAL = 'MISS_DRAGON_REAL_CLI'           # 0: never start a real assistant (the test suite). 1: even for a scratch board.
 
@@ -77,16 +79,17 @@ def installed(root, *places):
 
 
 def signed_out(roles):
-    """Those of them whose command line says that nobody is signed in. What it prints, perhaps an address, is thrown away."""
+    """Those of them whose command line says that nobody is signed in. What else it prints, perhaps an address, is thrown away."""
     def says_no(role):
-        quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         try:
-            return subprocess.run([where(COMMANDS[role]), *SIGNED_IN[role]], timeout=40, **quiet).returncode != 0
+            said = subprocess.run([where(COMMANDS[role]), *SIGNED_IN[role]], timeout=40, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         except (OSError, subprocess.SubprocessError):
             return False                    # No answer is no reason to send the owner to a sign-in page.
+        return said.returncode != 0 and bool(NOBODY.search(said.stdout))
     with ThreadPoolExecutor(len(LEADS)) as pool:
-        return [role for role, out in zip(roles, pool.map(says_no, roles)) if out]
+        out = [role for role, no in zip(roles, pool.map(says_no, roles)) if no]
+    return [role for role in out if says_no(role)]      # A busy moment can look like it, so a no is asked twice.
 
 
 def fenced():

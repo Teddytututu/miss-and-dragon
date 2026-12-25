@@ -7,7 +7,7 @@ This page is for the AI that does the installing. Codex, Claude Code and Antigra
 ## 0. Before you start
 
 - Install into a new folder. Leave the user's existing projects and files alone.
-- Use what the user already said about what they want to do, what should come out of it and what they want to be called. Do not stop and wait for the rest, and do not make it up: install first, ask for everything that is missing in your last message, and fill it in when they answer (see step 3).
+- Use what the user already said about what they want to do, what should come out of it and what they want to be called. Do not stop and wait for the rest, and do not make it up: install first, ask for everything that is missing in your last message, and fill it in when they answer (see step 3). Until then the project is called “New project” and the user Big Fish.
 - If they only want a look, do steps 1 and 2 and go to [Look at the sample first](#look-at-the-sample-first).
 - Leave the safety settings at their defaults: only this computer can open the board, phone access is off, every step that matters is asked about, and “Keep going while I am away” is off. The user turns these on, not you. Never add a flag that skips permissions to any assistant.
 - The night watch, startup at login, Bilibili emotes and the voice reader are optional and stay uninstalled.

@@ -58,6 +58,17 @@ class SessionRegistryTests(unittest.TestCase):
             )
             res = subprocess.run(f'"{sys.executable}" -X utf8 "{probe}"', shell=True, capture_output=True, text=True, timeout=5, check=True)
             self.assertEqual(int(res.stdout.strip().splitlines()[-1]), os.getpid())
+            # The same from a script that first hands itself to the project's interpreter.
+            passes = Path(td) / "passes.py"
+            passes.write_text(
+                f"import os, subprocess, sys; sys.path.insert(0, {repo_root!r})\n"
+                "from board.environment import PASSED_ON, between\n"
+                f"chain = ' '.join(map(str, [*between(), os.getpid()]))\n"
+                f"print(subprocess.check_output([sys.executable, {str(probe)!r}], env={{**os.environ, PASSED_ON: chain}}, text=True))\n",
+                encoding="utf-8",
+            )
+            res = subprocess.run([sys.executable, "-X", "utf8", str(passes)], capture_output=True, text=True, timeout=10, check=True)
+            self.assertEqual(int(res.stdout.strip().splitlines()[-1]), os.getpid())
 
     def test_http_session_hook_validation_and_permission_roundtrip(self):
         with tempfile.TemporaryDirectory() as td:

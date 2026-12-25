@@ -20,6 +20,7 @@ import time
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 import uuid
 
+from .environment import between
 from .wake_store import VALID_ROLES, _loopback_post, open_db, safe_session_tag, validate_role, write_tx
 
 VALID_TRANSPORTS = frozenset({"ide", "cli", "mux", "waiter"})
@@ -233,7 +234,7 @@ if os.name == "nt":
         cand_ident = process_identity(cand)
         if cand_ident.pid <= 0 or (self_ident.create_time > 0 and cand_ident.create_time > 0 and cand_ident.create_time > self_ident.create_time):
             return None
-        seen = {os.getpid()}
+        seen, handed_on = {os.getpid()}, between()
         for _ in range(max(0, int(max_hops))):
             if not (0 < cand <= _PID_MAX) or cand in seen:
                 break
@@ -242,7 +243,7 @@ if os.name == "nt":
             if info is None:
                 break
             nxt_ppid, raw_name = info
-            if _norm_exe(raw_name) not in _SHELL_WRAPPERS:
+            if cand not in handed_on and _norm_exe(raw_name) not in _SHELL_WRAPPERS:
                 break
             if nxt_ppid in seen or not (0 < nxt_ppid <= _PID_MAX) or nxt_ppid not in pmap:
                 break
@@ -307,13 +308,13 @@ else:
         cand_ident = process_identity(cand)
         if cand_ident.pid <= 0 or (self_ident.create_time > 0 and cand_ident.create_time > 0 and cand_ident.create_time > self_ident.create_time):
             return None
-        seen = {os.getpid()}
+        seen, handed_on = {os.getpid()}, between()
         for _ in range(max(0, int(max_hops))):
             if not (0 < cand <= _PID_MAX) or cand in seen:
                 break
             seen.add(cand)
             _, _, comm, nxt_ppid = _posix_stat_info(cand)
-            if _norm_exe(comm) not in _SHELL_WRAPPERS:
+            if cand not in handed_on and _norm_exe(comm) not in _SHELL_WRAPPERS:
                 break
             if nxt_ppid in seen or not (0 < nxt_ppid <= _PID_MAX):
                 break

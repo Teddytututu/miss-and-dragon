@@ -89,13 +89,16 @@ class LocalStartup(unittest.TestCase):
             with patch.object(bootstrap,'ROOT',root),patch.object(bootstrap.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(bootstrap.subprocess,'Popen',side_effect=AssertionError('A second board on the same records')),patch.object(bootstrap.urllib.request,'urlopen',side_effect=answer),patch('board.roster.fenced',return_value=False),patch('sys.argv',['bootstrap.py','--port','8790']),contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(SystemExit,'already open at http://127.0.0.1:8785'):bootstrap.main()
     def test_the_last_lines_say_who_is_here_and_who_still_has_to_sign_in(self):
-        bootstrap=self.bootstrap();answers={'claude':0,'codex':1}
+        bootstrap=self.bootstrap();asked=[]
+        answers={'claude':[(0,b'{"loggedIn": true, "email": "someone"}')],'codex':[(1,b'Not logged in'),(1,b'Not logged in')],
+                 'agy':[(1,b'not signed in (busy)'),(0,b'Signed in as someone')]}      # A no has to be said twice.
         def run(argv,**more):
-            self.assertEqual(more['stdout'],subprocess.DEVNULL)      # It may print an address.
-            return subprocess.CompletedProcess(argv,answers[argv[0]])
+            asked.append(argv[0]);code,words=answers[argv[0]].pop(0)
+            return subprocess.CompletedProcess(argv,code,stdout=words)
         with tempfile.TemporaryDirectory() as folder,patch('board.roster.look_only',return_value=False),patch('board.roster.where',side_effect=lambda name:name if name in answers else None),patch('board.roster.subprocess.run',side_effect=run):
             said=bootstrap.who_is_here(Path(folder)).splitlines()
-        self.assertEqual(said,['Assistants: Claude (claude), GPT (codex) - Claude leads. Not installed: Gemini (agy).',
+        self.assertEqual(said,['Assistants: Claude (claude), GPT (codex), Gemini (agy) - Claude leads.',
                                'Not signed in: GPT. The owner runs "codex login" in a terminal.'])
+        self.assertEqual(sorted(asked),['agy','agy','claude','codex','codex'])
 
 if __name__=='__main__':unittest.main()

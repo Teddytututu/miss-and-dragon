@@ -42,8 +42,11 @@ def register_night_watch(python,root,*,runner=None,dry_run=False):
         return dict(status='manual',error=str(error),manual_command=manual)
 
 
+SPEAKS=dict(language='zh-CN')
+
 def setup_message(message, fallback=None):
-    """Keep first-run choices readable on both Unicode and legacy output streams."""
+    """First-run words in the language of the board, readable on legacy output streams as well."""
+    if SPEAKS['language']=='en' and fallback:message=fallback
     try:
         print(message,flush=True)
     except UnicodeEncodeError:
@@ -129,7 +132,7 @@ def last_words(log):
 
 
 def main():
-    a=parse_args()
+    a=parse_args();SPEAKS.update(language=getattr(a,'language','zh-CN'))
     if not getattr(a,'anyway',False):
         sys.path.insert(0,str(ROOT))
         from board import roster
