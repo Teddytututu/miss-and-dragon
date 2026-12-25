@@ -27,7 +27,7 @@ Install Miss & Dragon for me by following this guide:
 https://github.com/Teddytututu/miss-and-dragon/blob/main/docs/install-with-agent.md
 ```
 
-It asks what you want to do, what you want to end up with and what to call you, then gives you a local address. Open the board and say your first line in the room.
+When it is done, it gives you a local address and asks what you want to do, what you want to end up with and what to call you. Open the board and say your first line in the room.
 
 - **Want a look first?** Send `Using that guide, open a sample board for me first.` The sample is a made-up project with all three on it. It is for looking only, starts nobody, and stays apart from real projects.
 - **What you need:** Python 3.11 or newer, and the command line of at least one assistant, installed and signed in (see [The assistants](#the-assistants)). It uses your own subscriptions; the board never asks for a key.

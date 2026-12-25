@@ -37,17 +37,19 @@ def main():
     existing=storage.read(root/'project.json')
     if a.read_only and not existing:p.error('Initialize project data before previewing')
     if existing:
-        if a.project and existing['name']!=a.project:p.error('Choose another --data-dir for a separate project')
+        said={key:value.strip() for key,value in dict(name=a.project,question=a.question,deliverable=a.deliverable,user_name=a.user_name).items() if value and value.strip()}
+        if said.get('name',existing['name'])!=existing['name'] and existing['name'] not in project.UNNAMED:
+            p.error(f'This folder already holds the project "{existing["name"]}". Leave the name out to open it, choose another --data-dir for a separate project, '
+                    'or rename it with: python scripts/agent.py --as Claude about --name "NEW NAME"')
+        if said and not a.read_only:
+            try:project.about(root,**said)
+            except ValueError as error:p.error(str(error))
     else:
+        # Nothing here waits for a keyboard: an assistant's shell can look like a terminal with nobody in front of it.
         sample=demo.language_of(a.language);name=a.project or (demo.about(sample)['name'] if a.demo else 'New project' if sample=='en' else '新研究项目')
-        if sys.stdin.isatty() and not a.demo and not (a.question and a.deliverable):
-            a.question=input('一句研究问题 / Research question: ').strip();a.deliverable=input('想要的成果 / Desired deliverable: ').strip()
         if a.demo and not (a.question and a.deliverable):
             a.question=demo.about(sample)['question'];a.deliverable=demo.about(sample)['deliverable']
-        project.initialize(root,name,a.question,a.deliverable,a.user_name,a.demo and sample,sample)
-        existing=None
-    # A fresh demo keeps its seeded day; configure only updates real projects.
-    if a.question and a.deliverable and not a.read_only and not (a.demo and existing is None):project.configure(root,a.question,a.deliverable)
+        project.initialize(root,name,a.question.strip(),a.deliverable.strip(),a.user_name.strip(),a.demo and sample,sample)
     if not a.read_only:scheduler.refresh(root)
     if a.init_only:print(json.dumps(dict(initialized=True,project=storage.read(root/'project.json')['name']),ensure_ascii=False));return
     try:

@@ -784,6 +784,9 @@ class Room(unittest.TestCase):
         blank = self.hub.rules('Claude')
         self.assertIn('「Captain」', blank)
         self.assertIn('about --question', blank)
+        self.assertNotIn('--name', blank)
+        storage.update_json(self.root, 'project.json', lambda p: p.update(name=project.UNNAMED[1]))
+        self.assertIn('--name', self.hub.rules('Claude'))
         self.assertNotIn('about --question', self.hub.rules('GPT'))      # Only the lead writes it down.
         project.configure(self.root, 'What does a meow mean?', 'One page')
         told = self.hub.rules('GPT')

@@ -54,8 +54,8 @@
    rows.append(row);
   });table.append(rows);body.append(table,button('恢复默认顺序','Reset order',()=>save({order:data.default_order})));
   const section=make('section',null,'cadence-project'),form=make('form');section.append(make('h3',t('项目信息','Project information')));
-  const q=make('textarea');q.value=project.question||'';q.required=true;q.maxLength=2000;const d=make('textarea');d.value=project.deliverable||'';d.required=true;d.maxLength=2000;
-  form.append(label(t('研究问题','Research question'),q),label(t('想要的成果','Desired deliverable'),d));const b=make('button',t('保存项目信息','Save project information'));b.type='submit';form.append(b);form.onsubmit=async e=>{e.preventDefault();try{project=await api('/api/project',{question:q.value,deliverable:d.value});status.textContent=t('已保存','Saved');}catch(e){error(e);}};section.append(form);body.append(section);
+  const n=input('text',project.name||'');n.required=true;n.maxLength=120;const q=make('textarea');q.value=project.question||'';q.required=true;q.maxLength=2000;const d=make('textarea');d.value=project.deliverable||'';d.required=true;d.maxLength=2000;
+  form.append(label(t('项目名字','Project name'),n),label(t('研究问题','Research question'),q),label(t('想要的成果','Desired deliverable'),d));const b=make('button',t('保存项目信息','Save project information'));b.type='submit';form.append(b);form.onsubmit=async e=>{e.preventDefault();try{project=await api('/api/project',{name:n.value,question:q.value,deliverable:d.value});status.textContent=t('已保存','Saved');}catch(e){error(e);}};section.append(form);body.append(section);
  }
  async function open(){trigger=$('#cadence-open');status.textContent=t('正在读取','Loading');dialog.showModal();remembered('board-cadence-open','1');try{[data,project]=await Promise.all([api('/api/cadence'),api('/api/project')]);render();status.textContent='';close.focus();}catch(e){error(e);}}
  async function init(){await BoardIdentity.ready;

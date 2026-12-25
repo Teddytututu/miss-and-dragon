@@ -81,6 +81,7 @@ LEAD_RULE = """- 要把活转给别人：在回复里另起一行，用 {names} 
 - 转出去的活做完会回到你这里。登记过的由没动手的那一位验收：合格用 task accept 编号 --summary "…" --owner-step "还要用户做什么，没有就写 none"；不合格用 task reject 编号 --reason "…"，再另起一行转回去重做。"""
 ALONE_RULE = """- 这块看板上现在只有你一位，活都由你自己做完。登记过的做完了自己交、自己验收：task accept 编号 --summary "…" --owner-step "还要用户做什么，没有就写 none"。"""
 BLANK_RULE = """- 这个项目还没写要做什么。用户第一次说到时，用 about --question "要弄清的事" --deliverable "想要的成果" 记下来，然后直接动手。"""
+UNNAMED_RULE = """项目也还没有名字，一起记上：--name "几个字的项目名"。"""
 DECISION_RULE = """- 只有用户能定的事，用 decision add 挂成决策卡：来龙去脉写清楚，给两到四个选项，标出你的建议。用户点了哪一项，会在讨论室里告诉你；照着办完，用 decision ack 编号 --next "做了什么" 结掉。"""
 
 STORM_RULES = """这是头脑风暴，几位同时各答一条，每位只答这一次，答完就停。
@@ -1165,7 +1166,7 @@ class Hub:
         if about.get('question') and about.get('deliverable'):
             text += f'\n- 这个项目要弄清：{about["question"]}　想要的成果：{about["deliverable"]}'
         elif role == self.lead:
-            text += '\n' + BLANK_RULE
+            text += '\n' + BLANK_RULE + (UNNAMED_RULE if about.get('name') in project.UNNAMED else '')
         if role == self.lead:
             others = [f'@{r}' for r in roster.LEADS if r != role and self.here([r])]
             text += '\n'.join(['', TASK_RULE, LEAD_RULE.format(names=' 或 '.join(others)) if others else ALONE_RULE, DECISION_RULE])

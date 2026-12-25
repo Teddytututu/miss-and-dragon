@@ -179,6 +179,14 @@ def _loopback_post(port: int, path: str, payload: Mapping[str, Any], timeout: fl
         return False, 0
 
 
+def board_port(data_dir) -> int:
+    """Where this project's board listens: BOARD_PORT, or the port it was started on last."""
+    try:
+        return int(os.environ.get("BOARD_PORT") or json.loads((Path(data_dir) / "service.json").read_text(encoding="utf-8"))["port"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 8780
+
+
 def poke_board(port: int, timeout: float = 0.08) -> bool:
     ok, _ = _loopback_post(port, "/api/room/poke", {}, timeout=timeout)
     return ok

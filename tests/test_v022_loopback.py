@@ -77,6 +77,17 @@ class LocalStartup(unittest.TestCase):
                     if accept:bootstrap.main()
                     else:
                         with self.assertRaises(SystemExit):bootstrap.main()
+    def test_the_same_board_is_not_started_twice(self):
+        bootstrap=self.bootstrap()
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);record=project.initialize(root/'data','Fictional startup')
+            python=root/'.venv'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+            python.parent.mkdir(parents=True);python.write_bytes(b'')
+            (root/'data/service.json').write_text(json.dumps(dict(pid=1,port=8785)),encoding='utf-8')
+            def answer(url,**more):
+                self.assertEqual(url,'http://127.0.0.1:8785/api/project');return io.BytesIO(json.dumps(record).encode())
+            with patch.object(bootstrap,'ROOT',root),patch.object(bootstrap.subprocess,'run',return_value=subprocess.CompletedProcess([],0)),patch.object(bootstrap.subprocess,'Popen',side_effect=AssertionError('A second board on the same records')),patch.object(bootstrap.urllib.request,'urlopen',side_effect=answer),patch('board.roster.fenced',return_value=False),patch('sys.argv',['bootstrap.py','--port','8790']),contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(SystemExit,'already open at http://127.0.0.1:8785'):bootstrap.main()
     def test_the_last_lines_say_who_is_here_and_who_still_has_to_sign_in(self):
         bootstrap=self.bootstrap();answers={'claude':0,'codex':1}
         def run(argv,**more):

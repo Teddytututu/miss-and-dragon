@@ -7,7 +7,7 @@ This page is for the AI that does the installing. Codex, Claude Code and Antigra
 ## 0. Before you start
 
 - Install into a new folder. Leave the user's existing projects and files alone.
-- Ask only for what is missing, all at once: what they want to do and what should come out of it, and what they want to be called (default: Big Fish). Use what they already said. If they have not decided yet, install anyway; they can say it in the room later.
+- Use what the user already said about what they want to do, what should come out of it and what they want to be called. Do not stop and wait for the rest, and do not make it up: install first, ask for everything that is missing in your last message, and fill it in when they answer (see step 3).
 - If they only want a look, do steps 1 and 2 and go to [Look at the sample first](#look-at-the-sample-first).
 - Leave the safety settings at their defaults: only this computer can open the board, phone access is off, every step that matters is asked about, and “Keep going while I am away” is off. The user turns these on, not you. Never add a flag that skips permissions to any assistant.
 - The night watch, startup at login, Bilibili emotes and the voice reader are optional and stay uninstalled.
@@ -42,13 +42,14 @@ With a ZIP, extract it into a new folder and use that folder as the project root
 
 ## 3. Connect the assistants
 
-Put the user's answers in place of the examples. Leave out what they did not say.
+Put what the user said in place of the example, and leave out whatever they did not say. If they said nothing yet, it is `python scripts/bootstrap.py --language en`.
 
 ```sh
-python scripts/bootstrap.py "My project" --question "What to find out" --deliverable "What should come out of it" --user-name "Big Fish" --language en
+python scripts/bootstrap.py "Do cats know their names" --question "Do our cats react to their own names?" --deliverable "One table and a page of conclusions" --user-name "Big Fish" --language en
 ```
 
-- It creates `.venv` in this folder, installs the one dependency (Pillow), sets up an empty project and starts `http://127.0.0.1:8780` in the background. If the port is taken, add `--port 8781`. Leave out `--language en` for a Chinese board.
+- It creates `.venv` in this folder, installs the one dependency (Pillow), sets up an empty project and starts `http://127.0.0.1:8780` in the background. If the port is taken, add `--port 8781`; it is kept for the next time. Leave out `--language en` for a Chinese board. The script asks no questions on the way.
+- When the user answers later, run the same command again with the answers. It fills them in while the board stays open, and the page follows by itself.
 - **Run it outside your sandbox.** A board started from inside an assistant's sandbox has no network and cannot reach anybody, so the script stops there and says so. In Codex, request escalated permissions for the same command and let the user approve it.
 - At the end it prints the address and a line `Assistants: …` with everyone it found and who leads. For anyone not signed in there is one more line, `Not signed in: …`: ask the user to run that command in a terminal and finish the sign-in themselves. The board can stay open. If it says `No assistant yet`, go back to step 1 and install one. There is no need to run it again.
 
@@ -56,7 +57,7 @@ python scripts/bootstrap.py "My project" --question "What to find out" --deliver
 
 1. Open `http://127.0.0.1:8780/?lang=en` in the user's browser.
 2. Check that `workspace_id` in `/api/project` matches `data/project.json`, and that `listener` in `/api/me` is `127.0.0.1`.
-3. Tell the user three things, and you are done:
+3. Tell the user three things, and ask for whatever is still missing: what they want to do, what should come out of it, what to call them. They can also say it in the room.
    - the address, and who is on the board now;
    - how to begin: say what you want in the room, and someone starts right away. Steps that matter wait for a yes, and Stop works at any time. There is a “User guide” under “Reports & files”;
    - what the settings change: who is on the board, which folder they work in, how much they ask, and whether they keep going while the user is away. For a phone, follow the [phone guide](phone.md).
@@ -83,7 +84,7 @@ After a restart of the computer, run this in the board's folder:
 python scripts/bootstrap.py
 ```
 
-If this board is already running, it is reused. If the port belongs to another project, choose one with `--port`. To stop the board, read the process number in `data/service.json`, make sure that its command line is the board in this folder, and stop that process. `data/server.log` has the startup output.
+The address stays the same as last time. If this board is already running, it is reused. If the port belongs to another project, choose one with `--port`. To stop the board, read the process number in `data/service.json`, make sure that its command line is the board in this folder, and stop that process. `data/server.log` has the startup output.
 
 ## Upgrade
 

@@ -653,7 +653,7 @@ def create_server(root,port=8780,open_file=None,*,read_only=False,spawn=None):
                 if route=='/api/mood':return self.respond(200,moods.choose(root,p))
                 if route=='/api/cadence':return self.respond(200,cadence.configure(root,p))
                 if route=='/api/display-name':return self.respond(200,project.display_name(root,p.get('user_name')))
-                if route=='/api/project':return self.respond(200,project.configure(root,p.get('question'),p.get('deliverable'),p.get('user_name')))
+                if route=='/api/project':return self.respond(200,project.configure(root,p.get('question'),p.get('deliverable'),p.get('user_name'),p.get('name')))
                 if route=='/api/quota':
                     name=p.get('agent');tier=p.get('tier')
                     if tier not in scheduler.TIERS:raise ValueError('Choose a quota band')

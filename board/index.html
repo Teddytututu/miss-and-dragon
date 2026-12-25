@@ -783,6 +783,11 @@ function sayConnection(ok) {
   if (ok === connected) return; connected = ok;
   const line = $('#board-status'); line.hidden = ok; line.textContent = ok ? '' : '连不上看板，正在重试。上次的内容还在。';
 }
+/* The project can get its name after the page was opened. */
+function showName(name) {
+  if (!name || name === document.title) return;
+  document.title = name; for (const place of document.querySelectorAll('.brand-sub,h1.sr-only')) place.textContent = name;
+}
 async function load() {
   if (refreshInFlight) { refreshPending = true; return; }
   if (document.hidden) return;
@@ -798,7 +803,7 @@ async function load() {
     if(requestedChannel!==BoardIdentity.channel)return;
     if (d.revision === lastRev) return; lastRev = d.revision;
     const o = d.overview || {}, tasks = d.tasks || []; window.BoardSettings?.applyServer(o.settings, settingsGeneration);
-    latest = {o, tasks};
+    latest = {o, tasks}; showName((d.project || {}).name);
     window.dispatchEvent(new CustomEvent("overview",{detail:{overview:o,tasks}}));
     BOARD = {tasks, names: taskNames(o.task_groups)};
     renderChanged('permissions', o.pending_permissions || [], () => renderPermissionHolds(o.pending_permissions||[]));

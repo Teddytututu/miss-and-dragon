@@ -3,8 +3,13 @@ from pathlib import Path
 import argparse,json,os,subprocess,sys,time,urllib.request
 ROOT=Path(__file__).resolve().parents[1]
 
+def last_port():
+    """The port this board had last time, if it ever ran, so that opening it again keeps its address."""
+    try:return int(json.loads((ROOT/'data/service.json').read_text(encoding='utf-8'))['port'])
+    except (OSError,ValueError,KeyError,TypeError):return None
+
 def parse_args(argv=None):
-    p=argparse.ArgumentParser();p.add_argument('project',nargs='?');p.add_argument('--question',default='');p.add_argument('--deliverable',default='');p.add_argument('--user-name',default='');p.add_argument('--port',type=int,default=os.environ.get('RESEARCH_BOARD_PORT','8780'));p.add_argument('--language',choices=['zh-CN','en'],default='zh-CN',help='First words on a new board')
+    p=argparse.ArgumentParser();p.add_argument('project',nargs='?');p.add_argument('--question',default='');p.add_argument('--deliverable',default='');p.add_argument('--user-name',default='');p.add_argument('--port',type=int,default=os.environ.get('RESEARCH_BOARD_PORT') or last_port() or 8780,help='Default: the port this board had last time, or 8780');p.add_argument('--language',choices=['zh-CN','en'],default='zh-CN',help='First words on a new board')
     p.add_argument('--agent',choices=['GPT','Claude'],default=os.environ.get('RESEARCH_BOARD_AGENT') or None,help='Also set up a desktop session of this assistant that looks around at set times (optional)')
     emotes=p.add_mutually_exclusive_group()
     emotes.add_argument('--download-emotes',dest='emotes',action='store_const',const='download',help='Enable the optional local emote guide')
@@ -111,6 +116,18 @@ any assistant. Run the same command again outside the sandbox (in Codex: ask to 
 To start a board that only shows its records, add --anyway.'''
 
 
+def is_ours(port,workspace):
+    """Whether the board that answers on this port keeps this very project."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/api/project',timeout=2) as response:return json.load(response).get('workspace_id')==workspace
+    except (OSError,ValueError):return False
+
+
+def last_words(log):
+    try:return log.read_text(encoding='utf-8',errors='replace').strip().splitlines()[-1]
+    except (OSError,IndexError):return '(empty)'
+
+
 def main():
     a=parse_args()
     if not getattr(a,'anyway',False):
@@ -121,18 +138,19 @@ def main():
     if not python.exists():subprocess.run([sys.executable,'-m','venv','--without-pip',str(env)],check=True)
     ready=subprocess.run([str(python),'-B','-c','import PIL'],capture_output=True)
     if ready.returncode:subprocess.run([str(python),'-B',str(ROOT/'scripts/install_deps.py')],cwd=ROOT,check=True)
-    command=[str(python),'-B','-m','board','start']+([a.project] if a.project else [])+['--port',str(a.port)]
-    if a.question:command+=['--question',a.question]
-    if a.deliverable:command+=['--deliverable',a.deliverable]
-    if a.user_name:command+=['--user-name',a.user_name]
-    if a.project:command+=['--language',getattr(a,'language','zh-CN')]
-    subprocess.run(command+['--init-only'],cwd=ROOT,check=True)
+    start=[str(python),'-B','-m','board','start'];command=start+['--port',str(a.port)]
+    said=[a.project] if a.project else []
+    for option,value in [('--question',a.question),('--deliverable',a.deliverable),('--user-name',a.user_name)]:
+        if value:said+=[option,value]
+    if subprocess.run(start+said+['--language',getattr(a,'language','zh-CN'),'--init-only'],cwd=ROOT,stdin=subprocess.DEVNULL).returncode:raise SystemExit(1)
     first_run_options(python,ROOT/'data',getattr(a,'emotes',None),getattr(a,'voice',None),getattr(a,'night_watch',None))
     if a.agent:subprocess.run([str(python),'-B',str(ROOT/'scripts/patrol.py'),a.agent,'--auto'],cwd=ROOT,check=True,stdout=subprocess.DEVNULL)
     def next_steps():
         print(who_is_here(ROOT/'data'),flush=True)
         if a.agent:subprocess.run([str(python),'-B',str(ROOT/'scripts/onboarding.py'),'status',a.agent],cwd=ROOT,check=True)
-    root=ROOT/'data';local=json.loads((root/'project.json').read_text(encoding='utf-8'));url=f'http://127.0.0.1:{a.port}'
+    root=ROOT/'data';local=json.loads((root/'project.json').read_text(encoding='utf-8'));url=f'http://127.0.0.1:{a.port}';before=last_port()
+    if before and before!=a.port and is_ours(before,local.get('workspace_id')):
+        raise SystemExit(f'This board is already open at http://127.0.0.1:{before}. Stop it first to give it another port.')
     try:
         with urllib.request.urlopen(url+'/api/project',timeout=2) as response:running=json.load(response)
         if running.get('workspace_id')!=local.get('workspace_id'):raise SystemExit('Port belongs to another project; choose --port')
@@ -145,7 +163,7 @@ def main():
     sys.path.insert(0,str(ROOT));from board import storage
     storage.write(root/'service.json',dict(pid=child.pid,command=command,port=a.port,started=time.time()))
     for _ in range(80):
-        if child.poll() is not None:raise SystemExit('Read data/server.log to resolve startup')
+        if child.poll() is not None:raise SystemExit('The board did not start. The end of data/server.log: '+last_words(root/'server.log'))
         try:
             with urllib.request.urlopen(url+'/api/project',timeout=1) as response:running=json.load(response)
             if running.get('workspace_id')==local.get('workspace_id'):

@@ -128,7 +128,7 @@ def initialize(root,name,question='',deliverable='',user_name='',demo=False,lang
             return existing
         value=dict(schema='research-board-project-v2',workspace_id=uuid.uuid4().hex,name=name,question=question,deliverable=deliverable,user_name=user_name or OWNER.get(language,OWNER['zh-CN']),created_at=datetime.now().astimezone().isoformat(),onboarding_complete=bool(question and deliverable))
         start,shared,guide=OPENING.get(language,OPENING['zh-CN'])
-        overview=dict(todo=[dict(FIRST_STEP)],schedule=[],progress_lines=[dict(line=name,text=question or start)],runs=[],tree=[dict(title=name,status='todo',summary=deliverable or shared,children=[])],task_groups=[],links=[dict(title=guide,path='/help',cat='项目',archived=False)],important_dates=[])
+        overview=dict(todo=[] if question and deliverable else [dict(FIRST_STEP)],schedule=[],progress_lines=[dict(line=name,text=question or start)],runs=[],tree=[dict(title=name,status='todo',summary=deliverable or shared,children=[])],task_groups=[],links=[dict(title=guide,path='/help',cat='项目',archived=False)],important_dates=[])
         storage.write(p,value);storage.write(root/'overview.json',overview)
         for n,text in {'board.md':'# '+name+'\n\n| ID | 工作 | 状态 | 负责人 |\n| --- | --- | --- | --- |\n','exchange.md':'# 研究协作\n'}.items():
             if not (root/n).exists():(root/n).write_text(text,encoding='utf-8')
@@ -142,25 +142,42 @@ def initialize(root,name,question='',deliverable='',user_name='',demo=False,lang
             sample.lay_out(root,sample.language_of('zh' if demo is True else demo),_post)
         return value
 
-def configure(root,question,deliverable,user_name=None):
-    if not isinstance(question,str) or not isinstance(deliverable,str) or not question.strip() or not deliverable.strip() or len(question)>2000 or len(deliverable)>2000:raise ValueError('Provide one research question and a concrete deliverable')
+UNNAMED=('新研究项目','New project')                       # What a board is called until somebody names the project.
+BOTH='Provide one research question and a concrete deliverable'
+FACTS=dict(name=(120,'Provide a project name within 120 characters'),question=(2000,BOTH),deliverable=(2000,BOTH),user_name=(40,'Display name within 40 characters'))
+
+def about(root,**said):
+    """Keep what somebody said about the project: name, question, deliverable, user_name. Whatever is left out stays."""
+    root=Path(root);said={key:value for key,value in said.items() if value is not None}
+    for key,value in said.items():
+        limit,wrong=FACTS[key]
+        if not isinstance(value,str) or not 1<=len(value.strip())<=limit:raise ValueError(wrong)
+        said[key]=value.strip()
     with storage.locked(root):
-        p=storage.read(root/'project.json');first_configuration=not p.get('onboarding_complete')
-        p.update(question=question.strip(),deliverable=deliverable.strip(),onboarding_complete=True)
-        if user_name is not None:
-            if not isinstance(user_name,str) or not 1<=len(user_name.strip())<=40:raise ValueError('Display name within 40 characters')
-            p['user_name']=user_name.strip()
+        p=storage.read(root/'project.json');old=p['name'];p.update(said)
+        first=not p.get('onboarding_complete') and bool(p.get('question') and p.get('deliverable'))
+        if first:p['onboarding_complete']=True
         storage.write(root/'project.json',p)
-        if first_configuration:
-            # Only the opening words make room; whatever was added before the project had a question stays.
-            o=storage.read(root/'overview.json');o['todo']=[row for row in o.get('todo',[]) if row.get('what')!=FIRST_STEP['what']]
-            lines=o.setdefault('progress_lines',[]);line=next((row for row in lines if row.get('line')==p['name']),None)
-            if line is None:lines.insert(0,line:=dict(line=p['name']))
-            line['text']=p['question']
-            for node in o.get('tree',[])[:1]:
-                if node.get('title')==p['name']:node.update(summary=p['deliverable'],status='doing')
+        if first or p['name']!=old:
+            o=storage.read(root/'overview.json');lines=o.setdefault('progress_lines',[])
+            line=next((row for row in lines if row.get('line')==old),None);top=next((node for node in o.get('tree',[])[:1] if node.get('title')==old),None)
+            if first:
+                # Only the opening words make room; whatever was added before the project had a question stays.
+                o['todo']=[row for row in o.get('todo',[]) if row.get('what')!=FIRST_STEP['what']]
+                if line is None:lines.insert(0,line:=dict(line=old))
+                line['text']=p['question']
+                if top:top.update(summary=p['deliverable'],status='doing')
+            if line:line['line']=p['name']
+            if top:top['title']=p['name']
             storage.write(root/'overview.json',o)
+        if p['name']!=old:
+            table=root/'board.md';head,end,rest=table.read_bytes().partition(b'\n')
+            if head.decode('utf-8').strip()=='# '+old:storage.write_bytes(table,('# '+p['name']).encode()+end+rest)
     return p
+
+def configure(root,question,deliverable,user_name=None,name=None):
+    if not all(isinstance(value,str) and value.strip() for value in (question,deliverable)):raise ValueError(BOTH)
+    return about(root,question=question,deliverable=deliverable,user_name=user_name,name=name)
 
 
 def display_name(root,user_name):

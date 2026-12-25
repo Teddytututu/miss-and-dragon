@@ -17,6 +17,7 @@ Say one line in the room and somebody starts. Any one of the three assistants is
 - Claude, GPT or Gemini: any one is enough. Pick who is on the board in Settings; the others put away their portraits and stickers.
 - Settings also hold the folder they work in, how much they ask before acting, and phone access.
 - Phone access is off at first and needs a password. Whether the phone may start an assistant is a second switch. See the [phone page](docs/phone.md).
+- The install script never waits for a keyboard. The name of the project, its question and its result can be filled in or changed later, and opening the board again keeps its port.
 - The install guide is new: one message does it, with no second window and no questions about subscriptions.
 
 **The look**

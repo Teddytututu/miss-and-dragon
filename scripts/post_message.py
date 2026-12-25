@@ -30,8 +30,7 @@ for file in a.file:
  mime=mimetypes.guess_type(file.name)[0] or 'application/octet-stream';files.append(file_upload(a.root,dict(name=file.name,data='data:'+mime+';base64,'+base64.b64encode(file.read_bytes()).decode())))
 print(post(a.root,a.author,a.text,a.reply,images=images,channel=channel,files=files,task=a.task)['id'])
 try:
- import os as _os
- from board.wake_store import poke_board as _poke_board
- _poke_board(int(_os.environ.get('BOARD_PORT','8780')))
+ from board.wake_store import board_port,poke_board
+ poke_board(board_port(a.root))
 except Exception:
  pass

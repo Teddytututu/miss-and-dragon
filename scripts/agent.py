@@ -51,7 +51,7 @@ COMMANDS.update(wake='Read actionable inbox changes and pending questions',answe
                 efficiency='Summarize observed waiting and owned GPU idle time',retitle='Rename a live task: 16 Chinese characters or 32 letters',
                 **{'react-owed':'Acknowledge recent messages using a safe reaction'})
 COMMANDS['integrate']='Run explicit core and optional integration commands'
-COMMANDS['about']='What this project is after: read it, or keep --question and --deliverable once the owner has said them; --call sets the name they like'
+COMMANDS['about']='What this project is after: read it, or keep --question and --deliverable once the owner has said them; --name names the project, --call sets the name they like'
 COMMANDS['decision']='Put a decision in front of the owner: the question, --why, two to four --option values and the --recommend one. list shows the answers; ack ID --next "what was done" closes an answered card'
 COMMANDS['rule']='Keep what the owner corrected: add TEXT, again ID when it happened again, check ID --forbid PATTERN to hold back later posts, list, drop'
 
@@ -89,10 +89,10 @@ def emit(ok, command, result=None, error=None):
     return 0 if ok else 1
 
 
-def _poke_local():
+def _poke_local(data_dir):
     try:
-        from board.wake_store import poke_board
-        poke_board(int(os.environ.get('BOARD_PORT', '8780')))
+        from board.wake_store import board_port, poke_board
+        poke_board(board_port(data_dir))
     except Exception:
         pass
 
@@ -260,13 +260,9 @@ def cmd_tree(a):
 
 
 def cmd_about(a):
-    """The project in the owner's words. The first time also clears the opening sticky note."""
-    if a.question or a.deliverable:
-        kept = project.configure(a.data_dir, a.question or '', a.deliverable or '', a.call)
-    elif a.call:
-        kept = project.display_name(a.data_dir, a.call)
-    else:
-        kept = storage.read(lifecycle.data_file(a.data_dir, 'project.json'), {})
+    """The project in the owner's words, as much as is known so far. With question and result the opening note goes."""
+    said = {key: value for key, value in (('name', a.name), ('question', a.question), ('deliverable', a.deliverable), ('user_name', a.call)) if value is not None}
+    kept = project.about(a.data_dir, **said) if said else storage.read(lifecycle.data_file(a.data_dir, 'project.json'), {})
     return {key: kept.get(key) for key in ('name', 'question', 'deliverable', 'user_name')}
 
 
@@ -324,7 +320,7 @@ def build_parser():
     q=add('tree');q.add_argument('node',nargs='?');q.add_argument('--status',choices=['todo','doing','done']);q.add_argument('--summary');q.add_argument('--add-task',dest='task');q.add_argument('--add-result',dest='result');q.add_argument('--add-child');q.add_argument('--page')
     q=add('finding');q.add_argument('text');q.add_argument('--task')
     q=add('decision');q.add_argument('op',choices=['add','list','claim','ack']);q.add_argument('text',nargs='?');q.add_argument('--why',default='');q.add_argument('--option',action='append',default=[]);q.add_argument('--recommend');q.add_argument('--detail',default='');q.add_argument('--page');q.add_argument('--task');q.add_argument('--next');q.add_argument('--evidence')
-    q=add('about');q.add_argument('--question');q.add_argument('--deliverable');q.add_argument('--call')
+    q=add('about');q.add_argument('--name');q.add_argument('--question');q.add_argument('--deliverable');q.add_argument('--call')
     q=add('rule');q.add_argument('op',choices=['add','again','check','list','drop']);q.add_argument('text',nargs='?');q.add_argument('--quote',default='');q.add_argument('--note',default='');q.add_argument('--forbid',default='')
     m = add('mood'); m.add_argument('mood'); m.add_argument('note', nargs='?', default='')
     q=add('resource-plan');q.add_argument('--cards',type=int);q.add_argument('--now')
@@ -371,7 +367,7 @@ def main(argv=None):
         if a.command=='efficiency':return emit(True,name,agent_tools.efficiency(a.data_dir,a.who))
         if a.command=='answer':
             _ans=agent_tools.answer(a.data_dir,a.who,a.identifier,a.body)
-            _poke_local()
+            _poke_local(a.data_dir)
             return emit(True,name,_ans)
         if a.command=='decide':return emit(True,name,agent_tools.decide(a.data_dir,a.who,a.task,a.body,a.why))
         if a.command=='veto':return emit(True,name,agent_tools.veto(a.data_dir,a.who,a.identifier,a.body))
@@ -395,11 +391,11 @@ def main(argv=None):
             return emit(True, name, lifecycle.check(a.data_dir, owner=a.who))
         if a.command=='ask':
             _res=agent_tools.ask(a.data_dir,a.who,a.title,a.body,a.kind,a.option,a.lean)
-            _poke_local()
+            _poke_local(a.data_dir)
             return emit(True,name,_res)
         if a.command=='note':
             _res=exchange.write(a.data_dir,a.who,a.title,a.body)
-            _poke_local()
+            _poke_local(a.data_dir)
             return emit(True,name,_res)
         if a.command == 'mood':
             return emit(True, name, stability.set_mood(a.data_dir, a.who, a.mood, a.note))

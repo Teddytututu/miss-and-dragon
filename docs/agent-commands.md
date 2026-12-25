@@ -53,7 +53,7 @@ It also returns `local_disk`: the available local volumes with `path`, `free_gib
 | `info TEXT` / `info TEXT --answer ID` | Ask or answer a factual question | coordination |
 | `decide TASK TEXT --why REASON` / `veto ID TEXT` | Record an execution choice or lead review | coordination |
 | `plan [YYYY-MM-DD]` / `plan YYYY-MM-DD --at HH:MM --what TEXT [--kind TEXT]` | Read the schedule from today on or on one day, or set an item on a date | overview |
-| `about [--question TEXT --deliverable TEXT] [--call NAME]` | What the project is about and what should come out of it, and how the owner is called; without options it reads them | project settings |
+| `about [--name NAME] [--question TEXT] [--deliverable TEXT] [--call NAME]` | The name of the project, what it is about, what should come out of it, and how the owner is called; say as much as is known. Without options it reads them | project settings |
 | `progress LINE TEXT` / `tree` / `tree NODE [--add-child TITLE --status todo\|doing\|done --summary TEXT --page FILE --add-task ID --add-result TEXT]` | Update research progress; print the whole tree; update one node or add one under it. `--page` is the report that opens from it | overview |
 | `finding TEXT [--task ID]` | Append a lead-owned conclusion | findings |
 | `retitle TASK TITLE` | Update a live task name (16 Chinese characters or 32 letters), preserving its body and state | board, task |

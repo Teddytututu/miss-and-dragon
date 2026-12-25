@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from board.wake_store import JournalMismatchError, LOOPBACK_OPENER, WakeBus, ack_board, parse_exchange_notes, safe_session_tag  # noqa: E402
+from board.wake_store import JournalMismatchError, LOOPBACK_OPENER, WakeBus, ack_board, board_port, parse_exchange_notes, safe_session_tag  # noqa: E402
 from board.wake_targets import ASSISTANTS, woken  # noqa: E402
 
 
@@ -217,9 +217,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--every", type=float, default=5.0)
     ap.add_argument("--since", help="Initial ISO timestamp cutoff; defaults to saved cursor or now")
     ap.add_argument("--once", action="store_true", help="Check once and exit")
-    ap.add_argument("--port", type=int, default=int(os.environ.get("BOARD_PORT", "8780")))
+    ap.add_argument("--port", type=int, help="Default: BOARD_PORT, or the port this board was started on last")
     ap.add_argument("--no-http", action="store_true")
     args = ap.parse_args(argv)
+    args.port = args.port or board_port(args.data_dir)
 
     tag = safe_session_tag(args.session)
     since_iso: Optional[str] = _parse_ts(args.since).isoformat() if args.since else None
