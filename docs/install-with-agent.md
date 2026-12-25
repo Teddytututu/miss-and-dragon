@@ -34,9 +34,11 @@ This step only looks whether the command is there. The script in step 3 checks w
 ## 2. Download the board
 
 ```sh
-git clone https://github.com/Teddytututu/miss-and-dragon.git miss-and-dragon
+git clone --depth 1 https://github.com/Teddytututu/miss-and-dragon.git miss-and-dragon
 cd miss-and-dragon
 ```
+
+`--depth 1` takes only the newest version, about 20 MB. The whole history is 90 MB and the board does not need it. Upgrading works the same.
 
 With a ZIP, extract it into a new folder and use that folder as the project root. If the folder already has a `data/project.json`, the board was installed before: go to [Open it again](#open-it-again).
 
