@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An answer that an assistant gives before its last step reaches the room too. Only its last words did before, so a long answer could get lost behind “that is done as well”. Short lines about what comes next still stay out, and so do the progress notes of GPT.
+
 ## 0.7.0
 
 Say one line in the room and somebody starts. Any one of the three assistants is enough.

@@ -155,6 +155,23 @@ class Room(unittest.TestCase):
         self.assertNotIn('你在看板的讨论室里直接回复用户', again)
         self.assertNotIn('All fine.', again)
 
+    def step(self, cli, number):
+        cli.say(dict(type='assistant', message=dict(content=[dict(type='tool_use', id=f't{number}', name='Bash', input=dict(command='ls'))])))
+        cli.say(dict(type='user', message=dict(content=[dict(type='tool_result', tool_use_id=f't{number}')])))
+
+    def test_an_answer_given_before_the_last_step_is_posted_too(self):
+        for note, answer, closing in (
+                ('I will read the notes first, then compare the two runs and tell you which one to trust. ' * 3, 'The second run is right. ' * 13, 'The card is closed.'),
+                ('先看记录，再比两次结果。' * 7, '第二次是对的，第一次少读了一个文件。' * 6, '卡片也关好了。')):
+            with self.subTest(closing=closing):
+                before = len(self.posts('Claude'))
+                self.ask('@Claude which run is right')
+                cli = until(lambda: Fake.all and len(Fake.all[0].wrote) > before and Fake.all[0])
+                for number, words in enumerate((note, answer)):
+                    cli.say(text(words, number)), self.step(cli, number)
+                cli.say(text(closing, 2)), cli.say(DONE)
+                self.assertEqual(self.posts('Claude')[-1]['body'], answer.strip() + '\n\n' + closing)
+
     def test_messages_sent_meanwhile_share_the_next_turn(self):
         cli = self.claude('@Claude one')
         self.ask('@Claude two'), self.ask('@Claude three')
@@ -411,6 +428,22 @@ class Room(unittest.TestCase):
         self.assertEqual(cli.wrote[-1]['params'], dict(threadId='th', turnId='tu'))
         cli.say(dict(method='turn/completed', params=dict(threadId='th', turn=dict(id='tu', status='interrupted'))))
         self.assertEqual(self.turn('GPT')['state'], 'stopped')
+
+    def test_codex_says_itself_what_is_not_the_answer(self):
+        def say(cli, uid, phase, words):
+            cli.say(dict(method='item/started', params=dict(threadId='th', item=dict(type='agentMessage', id=uid, text='', phase=phase))))
+            cli.say(dict(method='item/agentMessage/delta', params=dict(threadId='th', itemId=uid, delta=words)))
+        over = dict(method='turn/completed', params=dict(threadId='th', turn=dict(status='completed')))
+        note, answer = 'I am comparing the two runs line by line now. ' * 9, 'The second run is right. ' * 13
+        cli = self.codex()
+        say(cli, 'a', 'commentary', note), say(cli, 'b', 'final_answer', 'The second one.')
+        self.assertEqual(self.turn('GPT')['parts'][0]['text'], note)      # The page still shows it while it works.
+        cli.say(over)
+        self.ask('@GPT and why'), until(lambda: self.turn('GPT')['state'] == 'running')
+        say(cli, 'c', None, answer), say(cli, 'd', None, 'That is all.'), cli.say(over)      # An older model marks nothing.
+        self.ask('@GPT go on'), until(lambda: self.turn('GPT')['state'] == 'running')
+        say(cli, 'e', 'commentary', note), cli.say(over)      # Nothing else was said.
+        self.assertEqual([p['body'] for p in self.posts('GPT')], ['The second one.', answer.strip() + '\n\nThat is all.', note.strip()])
 
     def test_the_board_command_runs_in_the_shell_each_assistant_types_into(self):
         rules = {role: self.hub.rules(role) for role in ('Claude', 'GPT', 'Gemini')}
@@ -806,6 +839,16 @@ class Room(unittest.TestCase):
         cli.say(text('17 of 20 are right, 12 before.')), cli.say(DONE)
         self.assertEqual([p['body'] for p in self.posts('Claude')], ['17 of 20 are right, 12 before.'])
         self.assertEqual(house_rules.rows(self.root)[0]['held'], 1)
+
+    def test_the_whole_answer_is_checked_and_the_first_version_stays_out(self):
+        rule = house_rules.add(self.root, 'Claude', 'No bare percentages')
+        house_rules.guard(self.root, rule['id'], r'\d+% better')
+        cli = self.claude('how did it go')
+        cli.say(text('It is 40% better. ' * 20)), self.step(cli, 1), cli.say(text('The card is closed.', 1)), cli.say(DONE)
+        self.assertEqual((self.turn('Claude')['state'], self.posts('Claude')), ('running', []))
+        answer = '17 of 20 are right, 12 before. ' * 10
+        cli.say(text(answer)), self.step(cli, 2), cli.say(text('The card is closed.', 1)), cli.say(DONE)
+        self.assertEqual([p['body'] for p in self.posts('Claude')], [answer.strip() + '\n\nThe card is closed.'])
 
     def test_a_second_miss_is_not_posted(self):
         rule = house_rules.add(self.root, 'Claude', 'No bare percentages')
