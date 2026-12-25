@@ -40,7 +40,9 @@ cd miss-and-dragon
 
 `--depth 1` takes only the newest version, about 20 MB. The whole history is 90 MB and the board does not need it. Upgrading works the same.
 
-With a ZIP, extract it into a new folder and use that folder as the project root. If the folder already has a `data/project.json`, the board was installed before: go to [Open it again](#open-it-again).
+If the download breaks off, run it again. If it keeps breaking, or there is no Git, download the [ZIP](https://github.com/Teddytututu/miss-and-dragon/archive/refs/heads/main.zip), extract it into a new folder and use that folder as the project root.
+
+If the folder already has a `data/project.json`, the board was installed before: go to [Open it again](#open-it-again).
 
 ## 3. Connect the assistants
 

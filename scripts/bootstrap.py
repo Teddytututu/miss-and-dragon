@@ -140,7 +140,10 @@ def main():
     env=ROOT/'.venv';python=env/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
     if not python.exists():subprocess.run([sys.executable,'-m','venv','--without-pip',str(env)],check=True)
     ready=subprocess.run([str(python),'-B','-c','import PIL'],capture_output=True)
-    if ready.returncode:subprocess.run([str(python),'-B',str(ROOT/'scripts/install_deps.py')],cwd=ROOT,check=True)
+    if ready.returncode and subprocess.run([str(python),'-B',str(ROOT/'scripts/install_deps.py')],cwd=ROOT).returncode:
+        setup_message('Pillow 没装上，原因在上面。网断了，就把同一条命令再运行一次；总是很慢，先把 PIP_INDEX_URL 设成近一点的镜像，例如 https://pypi.tuna.tsinghua.edu.cn/simple。',
+            'Pillow was not installed; the reason is above. If the connection broke, run the same command again. If it stays slow, set PIP_INDEX_URL to a mirror near you first.')
+        raise SystemExit(1)
     start=[str(python),'-B','-m','board','start'];command=start+['--port',str(a.port)]
     said=[a.project] if a.project else []
     for option,value in [('--question',a.question),('--deliverable',a.deliverable),('--user-name',a.user_name)]:

@@ -63,6 +63,17 @@ class FirstRunIntegration(unittest.TestCase):
                 with self.assertRaises(ZeroDivisionError):bootstrap.main()
             run.assert_called_once()
 
+    def test_a_broken_download_is_told_in_plain_words_and_nothing_is_started(self):
+        bootstrap=load_bootstrap()
+        for language,words in (('en','run the same command again'),('zh-CN','同一条命令再运行一次')):
+            with self.subTest(language),tempfile.TemporaryDirectory() as folder:
+                output=io.StringIO();args=bootstrap.parse_args(['Fresh project','--language',language])
+                run=Mock(return_value=subprocess.CompletedProcess([],1,b'',b''))      # neither the venv nor the download works out
+                with patch.object(bootstrap,'ROOT',Path(folder)),patch.object(bootstrap,'parse_args',return_value=args),patch.object(bootstrap.subprocess,'run',run),patch.object(bootstrap.subprocess,'Popen') as start,patch.object(roster,'fenced',return_value=False),contextlib.redirect_stdout(output):
+                    with self.assertRaises(SystemExit) as stop:bootstrap.main()
+                self.assertEqual(stop.exception.code,1);self.assertIn(words,output.getvalue());start.assert_not_called()
+                self.assertFalse((Path(folder)/'data').exists())
+
     def test_any_one_assistant_is_enough_and_no_desktop_session_is_set_up_unasked(self):
         bootstrap=load_bootstrap()
         with tempfile.TemporaryDirectory() as folder:

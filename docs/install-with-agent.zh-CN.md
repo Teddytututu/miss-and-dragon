@@ -40,7 +40,9 @@ cd miss-and-dragon
 
 `--depth 1` 只拿最新一版，约 20 MB；整份历史有 90 MB，装看板用不上。以后照样能升级。
 
-用 ZIP 的话，解压到新文件夹，把那个文件夹当作项目根目录。这个文件夹里已经有 `data/project.json` 时，说明装过了，跳到[再次打开](#再次打开)。
+下到一半断了就再运行一次。总是断，或者没有 Git，就下载 [ZIP](https://github.com/Teddytututu/miss-and-dragon/archive/refs/heads/main.zip)，解压到新文件夹，把那个文件夹当作项目根目录。
+
+这个文件夹里已经有 `data/project.json` 时，说明装过了，跳到[再次打开](#再次打开)。
 
 ## 3. 接上助手
 
