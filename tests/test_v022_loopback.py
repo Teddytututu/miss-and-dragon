@@ -77,5 +77,14 @@ class LocalStartup(unittest.TestCase):
                     if accept:bootstrap.main()
                     else:
                         with self.assertRaises(SystemExit):bootstrap.main()
+    def test_the_last_lines_say_who_is_here_and_who_still_has_to_sign_in(self):
+        bootstrap=self.bootstrap();answers={'claude':0,'codex':1}
+        def run(argv,**more):
+            self.assertEqual(more['stdout'],subprocess.DEVNULL)      # It may print an address.
+            return subprocess.CompletedProcess(argv,answers[argv[0]])
+        with tempfile.TemporaryDirectory() as folder,patch('board.roster.look_only',return_value=False),patch('board.roster.where',side_effect=lambda name:name if name in answers else None),patch('board.roster.subprocess.run',side_effect=run):
+            said=bootstrap.who_is_here(Path(folder)).splitlines()
+        self.assertEqual(said,['Assistants: Claude (claude), GPT (codex) - Claude leads. Not installed: Gemini (agy).',
+                               'Not signed in: GPT. The owner runs "codex login" in a terminal.'])
 
 if __name__=='__main__':unittest.main()

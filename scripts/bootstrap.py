@@ -99,7 +99,10 @@ def who_is_here(root):
     from board import roster
     able=roster.installed(root);names=lambda roles:', '.join(role+' ('+roster.COMMANDS[role]+')' for role in roles)
     missing=[role for role in roster.LEADS if role not in able]
-    if able:return 'Assistants: '+names(able)+' - '+able[0]+' leads.'+(' Not installed: '+names(missing)+'.' if missing else '')
+    if able:
+        out=roster.signed_out(able)
+        return ('Assistants: '+names(able)+' - '+able[0]+' leads.'+(' Not installed: '+names(missing)+'.' if missing else '')
+                +''.join('\nNot signed in: '+role+'. The owner runs "'+roster.SIGN_IN[role]+'" in a terminal.' for role in out))
     return 'No assistant yet. Install and sign in to one of '+names(missing)+'; the board picks it up by itself.'
 
 

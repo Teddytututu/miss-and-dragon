@@ -43,7 +43,7 @@ STAND_INS = ('Gemini', 'GPT')           # Who takes over when the lead fails, in
 # What a command line says when nobody is signed in to it, and the command that signs in.
 SIGNED_OUT = re.compile(r'not (?:logged|signed) in|please run /login|401 unauthorized|missing bearer|invalid (?:x-)?api[ -]key'
                         r'|authentication[ _](?:error|failed|required)|token (?:has |is )?expired|unauthenticated', re.I)
-SIGN_IN = dict(Claude='claude auth login', GPT='codex login', Gemini='agy login')
+SIGN_IN = roster.SIGN_IN
 IDLE_SECONDS = 2 * 3600                 # Close a quiet process after this long; its conversation id is kept.
 LONG_SECONDS = 24 * 3600                # The same when it left a program running, which would end with it.
 ROUNDS = 8                              # Work goes out and comes back this often before the owner has to speak again.

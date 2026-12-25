@@ -21,15 +21,15 @@ This page is for the AI that does the installing. Codex, Claude Code and Antigra
 | Git | `git --version` | Same; a source ZIP works as well |
 | The command line of at least one assistant | See below | Install any one of them |
 
-| Assistant | Command | Signed in? | How to install |
+| Assistant | Command | The user signs in with | How to install |
 | --- | --- | --- | --- |
-| Miss, Claude | `claude` | `claude auth status` | [Claude Code](https://code.claude.com/docs/en/quickstart) |
-| Dragon, GPT | `codex` | `codex login status` | [Codex CLI](https://developers.openai.com/codex/cli) |
-| The kitten, Gemini | `agy` | `agy login --status` | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) |
+| Miss, Claude | `claude` | `claude auth login` | [Claude Code](https://code.claude.com/docs/en/quickstart) |
+| Dragon, GPT | `codex` | `codex login` | [Codex CLI](https://developers.openai.com/codex/cli) |
+| The kitten, Gemini | `agy` | `agy login` | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) |
 
 One is enough. The board shows only those who are installed, and somebody installed later appears by themselves within a minute. A desktop app does not count: it has to be a command that works in a terminal.
 
-If one is not signed in, ask the user to run `claude auth login`, `codex login` or `agy login` in a terminal and finish the sign-in themselves. Each company's tool keeps its own login; the board never reads it. The status commands may print an email address. Keep it out of the board and out of your replies.
+This step only looks whether the command is there. The script in step 3 checks who is signed in. Do not check it yourself: from inside an assistant's sandbox the answer is often a false “not signed in”. Each company's tool keeps its own login; the board never reads it.
 
 ## 2. Download the board
 
@@ -50,7 +50,7 @@ python scripts/bootstrap.py "My project" --question "What to find out" --deliver
 
 - It creates `.venv` in this folder, installs the one dependency (Pillow), sets up an empty project and starts `http://127.0.0.1:8780` in the background. If the port is taken, add `--port 8781`. Leave out `--language en` for a Chinese board.
 - **Run it outside your sandbox.** A board started from inside an assistant's sandbox has no network and cannot reach anybody, so the script stops there and says so. In Codex, request escalated permissions for the same command and let the user approve it.
-- At the end it prints the address and a line `Assistants: …` with everyone it found and who leads. If it says `No assistant yet`, go back to step 1 and install one. There is no need to run it again.
+- At the end it prints the address and a line `Assistants: …` with everyone it found and who leads. For anyone not signed in there is one more line, `Not signed in: …`: ask the user to run that command in a terminal and finish the sign-in themselves. The board can stay open. If it says `No assistant yet`, go back to step 1 and install one. There is no need to run it again.
 
 ## 4. Open the board
 

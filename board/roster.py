@@ -7,11 +7,13 @@ The lead answers messages addressed to nobody, registers tasks, reviews what com
 the owner and keeps the conclusions. It is the first of LEADS that is on the board and installed. The sample and a
 scratch board count as a computer with none installed, so a test never depends on where it runs.
 """
+from concurrent.futures import ThreadPoolExecutor
 import functools
 import os
 from pathlib import Path
 import shutil
 import socket
+import subprocess
 import tempfile
 import time
 
@@ -19,6 +21,8 @@ from . import storage
 
 COMMANDS = dict(Claude='claude', GPT='codex', Gemini='agy')
 LEADS = tuple(COMMANDS)
+SIGN_IN = dict(Claude='claude auth login', GPT='codex login', Gemini='agy login')
+SIGNED_IN = dict(Claude=['auth', 'status'], GPT=['login', 'status'], Gemini=['login', '--status'])      # ends with 0 when it is
 USUAL = '~/.local/bin', '~/.gemini/bin', '~/AppData/Local/agy/bin', '/opt/homebrew/bin', '/usr/local/bin'    # where they install to
 REAL = 'MISS_DRAGON_REAL_CLI'           # 0: never start a real assistant (the test suite). 1: even for a scratch board.
 
@@ -70,6 +74,19 @@ def _where(command, path, look, moment):
 def installed(root, *places):
     """The assistants whose command line can be started for the board in this folder."""
     return [] if look_only(root, *places) else [role for role in LEADS if where(COMMANDS[role])]
+
+
+def signed_out(roles):
+    """Those of them whose command line says that nobody is signed in. What it prints, perhaps an address, is thrown away."""
+    def says_no(role):
+        quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
+        try:
+            return subprocess.run([where(COMMANDS[role]), *SIGNED_IN[role]], timeout=40, **quiet).returncode != 0
+        except (OSError, subprocess.SubprocessError):
+            return False                    # No answer is no reason to send the owner to a sign-in page.
+    with ThreadPoolExecutor(len(LEADS)) as pool:
+        return [role for role, out in zip(roles, pool.map(says_no, roles)) if out]
 
 
 def fenced():

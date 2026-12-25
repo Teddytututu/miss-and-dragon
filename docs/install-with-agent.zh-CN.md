@@ -21,15 +21,15 @@
 | Git | `git --version` | 同上；也可以下载源代码 ZIP |
 | 至少一位助手的命令行 | 见下表 | 装任意一个 |
 
-| 助手 | 命令 | 登录了没有 | 安装说明 |
+| 助手 | 命令 | 用户自己登录 | 安装说明 |
 | --- | --- | --- | --- |
-| 大小姐 Claude | `claude` | `claude auth status` | [Claude Code](https://code.claude.com/docs/en/quickstart) |
-| 龙娘 GPT | `codex` | `codex login status` | [Codex CLI](https://developers.openai.com/codex/cli) |
-| 小猫 Gemini | `agy` | `agy login --status` | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) |
+| 大小姐 Claude | `claude` | `claude auth login` | [Claude Code](https://code.claude.com/docs/en/quickstart) |
+| 龙娘 GPT | `codex` | `codex login` | [Codex CLI](https://developers.openai.com/codex/cli) |
+| 小猫 Gemini | `agy` | `agy login` | [Antigravity CLI](https://antigravity.google/docs/getting-started?tab=cli) |
 
 有一位就能用，看板上只出现装好的那几位；以后多装一位，一分钟内它会自己出现。桌面 App 不算，要的是终端里敲得出来的那个命令。
 
-没登录的，请用户在终端里运行 `claude auth login`、`codex login` 或 `agy login`，自己完成登录。登录信息由各家自己保管，看板不读。查登录的命令可能打印邮箱，别抄到看板或回复里。
+这一步只看命令在不在。登录了没有，第 3 步的脚本会替你查：在助手的沙盒里查常常误报“没登录”，不要自己去查。登录信息由各家自己保管，看板不读。
 
 ## 2. 下载看板
 
@@ -50,7 +50,7 @@ python scripts/bootstrap.py "我的项目" --question "想弄清的事" --delive
 
 - 它在这个文件夹里建 `.venv`、装依赖（只有 Pillow）、建一个空的项目，再在后台启动 `http://127.0.0.1:8780`。端口被占时加 `--port 8781`。英文界面加 `--language en`。
 - **要在沙盒外面运行。** 从助手的沙盒里开出来的看板连不上网，叫不动任何人，所以脚本遇到沙盒会停下来说明。在 Codex 里申请提升权限再运行一次同样的命令，由用户点头。
-- 最后会打印网址，还有一行 `Assistants: …`，写着找到了哪几位、谁带头。写着 `No assistant yet` 时，回到第 1 步装一位，不用重跑。
+- 最后会打印网址，还有一行 `Assistants: …`，写着找到了哪几位、谁带头。有谁没登录，下面会多一行 `Not signed in: …`，请用户在终端里运行那条命令，自己完成登录，看板不用重开。写着 `No assistant yet` 时，回到第 1 步装一位，不用重跑。
 
 ## 4. 打开看板
 
