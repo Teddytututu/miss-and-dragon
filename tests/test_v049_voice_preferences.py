@@ -20,6 +20,8 @@ class VoicePreferences(unittest.TestCase):
         self.assertTrue(result['show_prompt'])
         self.assertTrue(result['decision_required'])
         self.assertEqual(result['mode'],'disabled')
+        self.assertTrue(result['show_prompt'])
+        self.assertFalse(onboarding.configure_voice(self.root,gpu_probe=self.gpu,disk_probe=self.disk)['show_prompt'])
         enabled=onboarding.configure_voice(self.root,'enable',gpu_probe=self.gpu,disk_probe=self.disk)
         self.assertEqual(enabled['mode'],'enabled')
         self.assertEqual(enabled['license'],'Apache-2.0')

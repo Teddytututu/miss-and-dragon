@@ -141,7 +141,8 @@ def configure_voice(root,choice=None,*,gpu_probe=None,disk_probe=None):
         path=storage.relative_file(root,PREFERENCES);settings=storage.read(path,{})
         saved=settings.setdefault('voice',{})
         prior=saved.get('choice') if saved.get('choice') in ['enable','disable'] else None
-        show_prompt=bool(hardware['eligible'] and choice is None and prior is None)
+        show_prompt=bool(hardware['eligible'] and choice is None and prior is None and not saved.get('prompt_shown'))
+        if show_prompt:saved['prompt_shown']=True      # Said once, not on every start.
         if choice is not None:
             saved.update(choice=choice,source='explicit-cli')
         elif not hardware['eligible']:
