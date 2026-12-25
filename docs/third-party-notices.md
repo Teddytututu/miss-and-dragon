@@ -4,7 +4,7 @@ The source archive includes no vendored dependency code.
 
 ## Xiaolai font
 
-The bundled Xiaolai Chinese handwriting subset is distributed under SIL Open Font License 1.1. Copyright and the full license are in [Xiaolai-OFL.txt](../board/Xiaolai-OFL.txt). The font stays under its own license.
+The bundled Xiaolai Chinese handwriting subset, cut into seven pieces (`board/xiaolai-*.woff2`), is distributed under SIL Open Font License 1.1. Copyright and the full license are in [Xiaolai-OFL.txt](../board/Xiaolai-OFL.txt). The font stays under its own license.
 
 ## Pillow
 

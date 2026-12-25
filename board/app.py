@@ -13,13 +13,14 @@ class BoardHTTPServer(ThreadingHTTPServer):
         if self.hub is not None:self.hub.close()
 from urllib.parse import urlsplit,unquote,parse_qs
 import base64,gzip,hashlib,html,io,json,logging,math,mimetypes,os,re,sqlite3,threading,time,uuid
+from email.utils import formatdate
 from . import project,storage,scheduler,contacts,task_eta,assets,onboarding,plan_checks,cadence,live_agents,live_routes,moods,night_shift,remote,roster
 from .message_controls import reaction_state
 ASSETS=Path(__file__).resolve().parent
 STATIC={n for n in ['index.html','discussion.js','discussion.css','identity.js','identity.css','room-extras.js','room-markdown.js','room-features.css','room-collection.js','mood.js','room-collection.css','v02.js','v02.css','eta-view.js','eta-view.css','help.html']}
 STATIC.update({'lifecycle-view.js','lifecycle-view.css','index-tabs.js','index-tabs.css','private-notes.js','private-notes.css'})
 STATIC.update({'i18n.js','i18n.css','help.en.html'})
-STATIC.update({'board.css','notebook.js','XiaolaiSC-subset.woff2','favicon-32.png','apple-touch-icon.png'})
+STATIC.update({'board.css','notebook.js','xiaolai.css',*(f'xiaolai-{n}.woff2' for n in range(7)),'favicon-32.png','apple-touch-icon.png'})
 STATIC.update({'motion.css','motion.js','todo-notes.js','todo-notes.css'})
 STATIC.update({'plan-checks.js','plan-checks.css','cadence.js','cadence.css'})
 STATIC.update({'research-view.js','research-view.css','tree-read-sync.js'})
@@ -200,12 +201,19 @@ def file_upload(root,value):
     with p.open('xb') as f:f.write(blob)
     return dict(id=identifier,name=name,bytes=len(blob),url='/chat-file/'+identifier)
 
+def shipped(route):
+    """The file behind an address that comes with the board, or None."""
+    if route[1:] in STATIC:return ASSETS/route[1:]
+    picture=re.fullmatch(r'/(sticker|room-art|margin-img)/([a-z0-9-]+\.webp)',route)
+    path=picture and ASSETS/{'sticker':'stickers','room-art':'room-art','margin-img':'margin'}[picture[1]]/picture[2]
+    return path if path and path.is_file() else None
+
 def create_server(root,port=8780,open_file=None,*,read_only=False,spawn=None):
     root=Path(root).resolve()
-    from .file_cache import FileCache
+    from .file_cache import Addresses,FileCache
     from . import wake_store as _wake_store
     from . import session_registry as _session_registry
-    media_cache=FileCache()
+    media_cache=FileCache();addresses=Addresses(media_cache,shipped)
     hub=None if read_only else live_agents.Hub(root,**({'spawn':spawn} if spawn else {}))
     access=remote.Access(root)
     _bus_lock=threading.Lock()
@@ -261,9 +269,12 @@ def create_server(root,port=8780,open_file=None,*,read_only=False,spawn=None):
             self.end_headers()
             if self.command!='HEAD':self.wfile.write(value)
         def media(self,path,mime=None,headers=()):
-            value,etag=media_cache.read(path)
-            cache=[('Cache-Control','private, max-age=60'),('ETag',etag),*headers]
-            if etag in [part.strip() for part in self.headers.get('If-None-Match','').split(',')]:
+            value,etag=(addresses if path.is_relative_to(ASSETS) else media_cache).read(path)
+            current=parse_qs(urlsplit(self.path).query).get('v')==[etag[1:13]];changed=formatdate(path.stat().st_mtime,usegmt=True)
+            cache=[('Cache-Control','private, max-age=31536000, immutable' if current else 'private, max-age=60'),('ETag',etag),('Last-Modified',changed),*headers]
+            tags=self.headers.get('If-None-Match')
+            # Browsers take no ETag from an HTTP/1.0 server, so without the date they fetch every picture again.
+            if etag in [part.strip() for part in tags.split(',')] if tags else self.headers.get('If-Modified-Since')==changed:
                 return self.respond(304,b'',mime or 'application/octet-stream',headers=cache)
             return self.respond(200,value,mime or mimetypes.guess_type(path.name)[0] or 'application/octet-stream',headers=cache)
         def body(self,limit=100_000):
@@ -672,7 +683,7 @@ def create_server(root,port=8780,open_file=None,*,read_only=False,spawn=None):
             if route in ['/','/index.html']:
                 text=(ASSETS/'index.html').read_text(encoding='utf-8');p=storage.read(root/'project.json')
                 text=text.replace('__SITE_TITLE__',html.escape(p['name'])).replace('__GREETING_LITERAL__',json.dumps(p['user_name']+'，',ensure_ascii=False).replace('<','\\u003c')).replace('__TEAM_LITERAL__',json.dumps(hub.team if hub else roster.present(root)))
-                return self.respond(200,text,'text/html; charset=utf-8')
+                return self.respond(200,addresses.name(text),'text/html; charset=utf-8')
             if route=='/favicon.ico':return self.respond(204,b'','image/x-icon')
             if route=='/api/me':return self.respond(200,dict(id='owner',local=self.local,listener=self.server.server_address[0],channel='main',channels=list(project.CHANNELS),conversations=True))
             if route=='/api/settings':
@@ -701,13 +712,8 @@ def create_server(root,port=8780,open_file=None,*,read_only=False,spawn=None):
             if route=='/api/project':return self.respond(200,storage.read(root/'project.json'))
             if route=='/api/cadence':return self.respond(200,cadence.view(root))
             if route=='/api/schedule':return self.respond(200,storage.read(root/'attachments/schedule.json',{}) if read_only else scheduler.refresh(root))
-            name=route[1:]
-            if route=='/help':name='help.html'
-            if name in STATIC:return self.media(ASSETS/name)
-            picture=re.fullmatch(r'/(sticker|room-art|margin-img)/([a-z0-9-]+\.webp)',route)
-            if picture:
-                path=ASSETS/{'sticker':'stickers','room-art':'room-art','margin-img':'margin'}[picture[1]]/picture[2]
-                if path.is_file():return self.media(path,'image/webp')
+            path=shipped('/help.html' if route=='/help' else route)
+            if path:return self.media(path,'image/webp' if path.suffix=='.webp' else None)
             if re.fullmatch(r'/room-reactions/[0-9]+\.png',route):
                 if any(row['url']==route for row in local_reaction_catalog(root)):
                     path=contained(root/'emotes',route.rsplit('/',1)[1])

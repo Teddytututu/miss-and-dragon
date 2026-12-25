@@ -25,7 +25,8 @@ NAMED = {
     'assets': '''
         README.md README.zh-CN.md''',
     'board': '''
-        Xiaolai-OFL.txt XiaolaiSC-subset.woff2 __init__.py __main__.py agent_tools.py answer_versions.py app.py
+        Xiaolai-OFL.txt xiaolai.css xiaolai-0.woff2 xiaolai-1.woff2 xiaolai-2.woff2 xiaolai-3.woff2 xiaolai-4.woff2
+        xiaolai-5.woff2 xiaolai-6.woff2 __init__.py __main__.py agent_tools.py answer_versions.py app.py
         apple-touch-icon.png artwork.py assets.py batch_actions.py board.css bookkeeping.py cadence.css cadence.js cadence.py
         checks.py cognitive_scheduler.py collab_orchestrator.py contacts.py continuity.py decisions.js decisions.py
         delivery.py demo.py discussion.css discussion.js dream_tidy.py engine_runtime.py environment.py eta-view.css

@@ -26,6 +26,12 @@ Say one line in the room and somebody starts. Any one of the three assistants is
 - The sample is now “Understanding meows”, a made-up project in English and Chinese. It is for looking only and starts nobody.
 - The English page is complete.
 
+**Faster**
+
+- Page files stay in the browser under an address that carries their version, so a second visit fetches data only and an update needs no cache clearing.
+- The handwriting font is cut into seven pieces by how common the characters are; a browser fetches a piece when it meets a character from it.
+- Portraits and stickers that have not changed are no longer downloaded again.
+
 **Commands for the assistants**
 
 - New: `decision` (what is yours to decide), `rule` (a correction kept as a rule, and as a check when it comes back), `about` (what the project is after). `tree` without a name prints the whole tree, and `task new "Title"` numbers itself.

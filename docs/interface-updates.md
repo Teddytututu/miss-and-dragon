@@ -6,7 +6,7 @@ Discussion opens with the latest 18 messages. Load older messages explicitly. Th
 
 ## Private image cache / 图片私有缓存
 
-Avatars and reaction art use a private one-minute browser cache. Content-based ETags revalidate unchanged files and refresh replaced artwork after expiry. SVG restrictions continue to apply. Discussion records and document downloads use their existing response policies.
+Scripts, style sheets, fonts and the pictures named in style sheets carry a version in their address and may stay in the browser for a year; an edited file gets a new address. Avatars and reaction art use a private one-minute browser cache. Content-based ETags revalidate unchanged files and refresh replaced artwork after expiry. SVG restrictions continue to apply. Discussion records and document downloads use their existing response policies.
 
 ## Message actions / 消息操作
 

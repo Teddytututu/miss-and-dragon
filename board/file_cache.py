@@ -7,7 +7,10 @@ from collections import OrderedDict
 from pathlib import Path
 import hashlib
 import os
+import re
 import threading
+
+LINK = re.compile(r'((?:src|href)="|url\()/((?:(?:sticker|room-art|margin-img)/)?[\w.-]+)(?=["\)])')
 
 
 def signature(value):
@@ -71,3 +74,50 @@ class FileCache:
                 while self._bytes > self.max_bytes or len(self._entries) > self.max_entries:
                     self._forget(next(iter(self._entries)))
         return raw, etag
+
+
+class Addresses:
+    """Gives every script, style sheet, font and picture an address that changes with the file.
+
+    /board.css?v=1f3c9a… can stay in a browser for a year: the page itself is always
+    fetched fresh, and an edited file simply has another address. A style sheet is
+    hashed after its own links are named, so a new picture renews its address too.
+    """
+    def __init__(self, cache, find):
+        self.cache, self.find = cache, find      # find('/board.css') gives the file, or None when it is not ours
+        self._named = {}
+
+    def name(self, text, used=None):
+        def one(link):
+            path = self.find('/' + link[2])
+            if path and path.suffix == '.html':
+                return link[0]                   # Pages link to each other and are always asked for afresh.
+            try:
+                etag = self.read(path)[1] if path else None
+            except OSError:
+                etag = None                      # A missing file stays one broken link, never a broken page.
+            if not etag:
+                return link[0]
+            if used is not None:
+                used[path] = etag
+            return f'{link[1]}/{link[2]}?v={etag[1:13]}'
+        return LINK.sub(one, text)
+
+    def _same(self, file, tag):
+        try:
+            return self.read(file)[1] == tag
+        except OSError:
+            return False
+
+    def read(self, path):
+        raw, etag = self.cache.read(path)
+        if path.suffix not in {'.css', '.html'}:
+            return raw, etag
+        kept = self._named.get(path)
+        if kept and kept[0] == etag and all(self._same(*row) for row in kept[1].items()):
+            return kept[2]
+        used = {}
+        named = self.name(raw.decode('utf-8'), used).encode()
+        result = named, '"' + hashlib.sha256(named).hexdigest() + '"'
+        self._named[path] = etag, used, result
+        return result
